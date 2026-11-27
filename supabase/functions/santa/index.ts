@@ -100,7 +100,8 @@ export function draw(n: number, rules: [number, number][]) {
 /* ---------------- e-mail ---------------- */
 
 let transport: ReturnType<typeof nodemailer.createTransport> | null = null;
-async function mail(to: string, subject: string, title: string, paragraphs: string[], button: { label: string; url: string }, quote?: string) {
+type Quick = { label: string; url: string };
+async function mail(to: string, subject: string, title: string, paragraphs: string[], button: { label: string; url: string }, quote?: string, quick: Quick[] = []) {
   transport ??= nodemailer.createTransport({
     host: 'smtp-relay.brevo.com', port: 465, secure: true,
     auth: { user: Deno.env.get('BREVO_SMTP_LOGIN')!, pass: Deno.env.get('BREVO_SMTP_KEY')! },
@@ -113,15 +114,23 @@ async function mail(to: string, subject: string, title: string, paragraphs: stri
 <h1 style="margin:0 0 16px;font-size:26px;line-height:1.2;color:#f6f3ee">${esc(title)}</h1>
 ${paragraphs.map((p) => `<p style="margin:0 0 14px;font-size:16px;line-height:1.5;color:#dfe5f1">${esc(p)}</p>`).join('')}
 ${quote ? `<p style="margin:0 0 18px;padding:14px 16px;background:#f3e6c4;color:#3b2414;border-radius:10px;font-size:16px;line-height:1.5;white-space:pre-wrap">${esc(quote)}</p>` : ''}
+${quick.length ? `<p style="margin:4px 0 10px;font-size:13px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#ffcf6b">Réponse rapide</p>
+<p style="margin:0 0 6px;line-height:2.6">${quick.map((q) => `<a href="${esc(q.url)}" style="display:inline-block;margin:0 6px 8px 0;padding:9px 14px;border:1px solid #ffcf6b;border-radius:999px;color:#f6f3ee;text-decoration:none;font-size:14px;line-height:1.2">${esc(q.label)}</a>`).join('')}</p>` : ''}
 <p style="margin:22px 0 26px"><a href="${esc(button.url)}" style="display:inline-block;background:#ffcf6b;color:#3b2414;text-decoration:none;font-weight:bold;font-size:16px;padding:14px 22px;border-radius:999px">${esc(button.label)}</a></p>
 <p style="margin:0 0 22px;font-size:13px;line-height:1.5;color:#aebbd6">Ce lien est personnel : ne le transfère à personne, il dévoilerait ta mission.</p>
 </td></tr></table></td></tr></table></body></html>`;
   const text = [title, '', ...paragraphs, ...(quote ? ['', `« ${quote} »`] : []), '', `${button.label} : ${button.url}`,
+    ...(quick.length ? ['', 'Réponse rapide :', ...quick.map((q) => `- ${q.label} : ${q.url}`)] : []),
     '', 'Ce lien est personnel : ne le transfère à personne.'].join('\n');
   await transport.sendMail({ from: { name: SENDER_NAME, address: Deno.env.get('SMTP_SENDER_EMAIL')! }, to, subject, html, text });
 }
 
 const link = (tok: string) => `${SITE}#santa-${tok}`;
+/** Opens the recipient's page on the right conversation, with an optional ready-made reply to send in one tap. */
+const replyLink = (tok: string, to: 'receiver' | 'santa', msg = '') =>
+  `${SITE}?to=${to}${msg ? `&msg=${encodeURIComponent(msg)}` : ''}#santa-${tok}`;
+const QUICK_TO_SANTA = ['Un bon livre me ferait plaisir.', 'J’adore la déco pour la maison.', 'Une gourmandise, toujours !', 'Une sortie ou une expérience à vivre.', 'Surprends-moi !'];
+const QUICK_TO_RECEIVER = ['Merci, c’est noté !', 'Tu as une couleur préférée ?', 'Tu as une taille à me donner ?', 'Autre chose qui te ferait plaisir ?'];
 
 async function sendInvite(p: { id: string; name: string; email: string; token: string }, ev: { name: string; budget: string; exchange_date: string }) {
   const info = [ev.budget && `Budget : ${ev.budget}.`, ev.exchange_date && `Échange des cadeaux : ${ev.exchange_date}.`].filter(Boolean).join(' ');
@@ -269,11 +278,13 @@ async function send(b: any) {
       if (toReceiver) {
         await mail(recipient.email, 'Ton lutin secret t’a écrit', `Bonjour ${recipient.name} !`, [
           'La personne qui te prépare un cadeau t’a laissé un message. Elle reste anonyme : réponds-lui depuis ta page pour lui donner des idées.',
-        ], { label: 'Répondre à mon lutin secret', url: link(recipient.token) }, body);
+        ], { label: 'Écrire ma réponse', url: replyLink(recipient.token, 'santa') }, body,
+          QUICK_TO_SANTA.map((m) => ({ label: m, url: replyLink(recipient.token, 'santa', m) })));
       } else {
         await mail(recipient.email, `${p.name} t’a répondu`, `Bonjour ${recipient.name} !`, [
           `${p.name}, la personne à qui tu offres un cadeau, t’a écrit. Ne t’inquiète pas, ton identité reste secrète.`,
-        ], { label: `Répondre à ${p.name}`, url: link(recipient.token) }, body);
+        ], { label: `Écrire ma réponse à ${p.name}`, url: replyLink(recipient.token, 'receiver') }, body,
+          QUICK_TO_RECEIVER.map((m) => ({ label: m, url: replyLink(recipient.token, 'receiver', m) })));
       }
     } catch (e) {
       console.error('santa: message mail failed', e instanceof Error ? e.name : 'unknown');

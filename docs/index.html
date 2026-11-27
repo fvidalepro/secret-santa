@@ -251,6 +251,10 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 .chat-form textarea:focus-visible { outline: 3px solid var(--glow); outline-offset: 2px; }
 .chat-status { grid-column: 1 / -1; font-size: .85rem; color: var(--frost); min-height: 1.2em; }
 .chat-status.bad { color: #ff9aa2; }
+.chat-status.ready { color: var(--glow); font-weight: 700; }
+.chat-form.ready textarea { border-color: var(--glow); box-shadow: 0 0 0 3px rgba(255,207,107,.35), 0 0 24px rgba(255,207,107,.35); }
+.chat-form.ready button { animation: nudgebtn 1.2s ease-in-out infinite; }
+@keyframes nudgebtn { 0%,100% { transform: none; } 50% { transform: scale(1.06); } }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---------- Draw animation ---------- */
@@ -1167,12 +1171,26 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
     if (m.server) {
       try { localStorage.setItem("santa-seen-" + m.token.slice(0, 12), "1"); } catch {}
       renderChat();
+      applyPendingReply();
     }
     if (!quiet) { confetti(); sparkle(...centerOf($("scroll-target")), 40); }
   }
 
   /* ================= Chat ================= */
-  let chatData = null, pollTimer = 0;
+  let chatData = null, pollTimer = 0, pendingReply = null;
+  // A link from a notification e-mail: ?to=santa|receiver[&msg=…] prepares the answer in the right conversation.
+  function applyPendingReply() {
+    const pr = pendingReply;
+    if (!pr) return;
+    pendingReply = null;
+    const form = $(pr.to === "santa" ? "form-s" : "form-r"), ta = form.querySelector("textarea"), st = form.querySelector(".chat-status");
+    if (pr.msg) ta.value = pr.msg.slice(0, 1000);
+    form.classList.add("ready");
+    st.classList.remove("bad"); st.classList.add("ready");
+    st.textContent = pr.msg ? "Ta réponse est prête : vérifie-la, puis appuie sur Envoyer." : "Écris ta réponse ici, puis appuie sur Envoyer.";
+    setTimeout(() => { form.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" }); ta.focus({ preventScroll: true }); }, reduced ? 0 : 400);
+    ta.addEventListener("input", () => form.classList.remove("ready"), { once: true });
+  }
   const IDEAS = ["Qu'est-ce qui te ferait vraiment plaisir ?", "Plutôt livre, déco, gourmandise ou sortie ?", "Une taille ou une couleur à connaître ?", "Il y a quelque chose que tu ne veux surtout pas ?"];
   function fmtTime(iso) {
     const d = new Date(iso), h = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
@@ -1219,7 +1237,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
       const body = ta.value.trim();
       st.classList.remove("bad");
       if (!body) { st.textContent = "Écris d'abord ton message."; st.classList.add("bad"); return; }
-      btn.disabled = true; btn.textContent = "Envoi…"; st.textContent = "";
+      btn.disabled = true; btn.textContent = "Envoi…"; st.textContent = ""; st.classList.remove("ready"); form.classList.remove("ready");
       try {
         const r = await api("send", { token: mission.token, to, body });
         if (to === "receiver") chatData.toReceiver = r.thread; else chatData.fromSanta = r.thread;
@@ -1275,6 +1293,11 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
     clearInterval(pollTimer);
     if (hash.startsWith("santa-")) {
       const tok = hash.slice(6);
+      const qp = new URLSearchParams(location.search);
+      if (qp.get("to") === "santa" || qp.get("to") === "receiver") {
+        pendingReply = { to: qp.get("to"), msg: qp.get("msg") || "" };
+        history.replaceState(null, "", location.pathname + location.hash);
+      }
       $("organizer").hidden = true;
       $("elf-view").hidden = false;
       flow++;
