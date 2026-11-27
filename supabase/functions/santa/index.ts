@@ -1,0 +1,283 @@
+/**
+ * Secret Santa des lutins — the only door to the `santa` schema.
+ *
+ * Actions (POST JSON { action, ... }):
+ *  - create  { code, name, budget, date, participants:[{name,email}], rules:[[giver,receiver]] }
+ *            organizer only (SANTA_ORGANIZER_CODE). Draws on the server, so nobody sees the pairs,
+ *            then e-mails each participant their personal link.
+ *  - status  { admin }            organizer view: who got the e-mail, who opened it.
+ *  - resend  { admin, idx }       e-mail one participant their link again.
+ *  - me      { token }            a participant's mission + both conversations.
+ *  - send    { token, to: "receiver" | "santa", body }   post a message; the other side gets an e-mail.
+ *
+ * Mail goes through Brevo SMTP on port 465 (Supabase blocks 25 and 587 for Edge Functions),
+ * as in the Juste Part project. Addresses and message bodies are never logged.
+ */
+import postgres from 'npm:postgres@3.4.5';
+import nodemailer from 'npm:nodemailer@6.9.16';
+
+const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { prepare: false, max: 3 });
+const SITE = Deno.env.get('SANTA_SITE_URL') ?? 'https://fvidalepro.github.io/secret-santa/';
+const SENDER_NAME = 'Père Noël Vidale';
+const ALPH = 'abcdefghijkmnpqrstuvwxyz23456789';
+const MAIL_GAP_MIN = 10; // at most one "new message" e-mail per conversation every 10 minutes
+
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+
+class Oops extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (req.method !== 'POST') return json(405, { error: 'Méthode non autorisée.' });
+  try {
+    const b = await req.json().catch(() => { throw new Oops(400, 'Requête illisible.'); });
+    switch (b.action) {
+      case 'create': return json(200, await create(b));
+      case 'status': return json(200, await status(b));
+      case 'resend': return json(200, await resend(b));
+      case 'me': return json(200, await me(b));
+      case 'send': return json(200, await send(b));
+      default: throw new Oops(400, 'Action inconnue.');
+    }
+  } catch (e) {
+    if (e instanceof Oops) return json(e.status, { error: e.message });
+    console.error('santa: unexpected', e instanceof Error ? `${e.name}: ${e.message}` : 'unknown');
+    return json(500, { error: "L'atelier a un souci. Réessaie dans un instant." });
+  }
+});
+
+/* ---------------- helpers ---------------- */
+
+function token(len = 26) {
+  const bytes = crypto.getRandomValues(new Uint8Array(len));
+  return Array.from(bytes, (x) => ALPH[x & 31]).join('');
+}
+function randInt(max: number) {
+  const buf = new Uint32Array(1), limit = Math.floor(0x100000000 / max) * max;
+  do crypto.getRandomValues(buf); while (buf[0] >= limit);
+  return buf[0] % max;
+}
+function sameSecret(a: string, b: string) {
+  if (typeof a !== 'string' || a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+const clean = (v: unknown, max: number) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+/** Every assignment respecting the rules; prefer those without mutual swaps. Exhaustive up to 9 people. */
+export function draw(n: number, rules: [number, number][]) {
+  const banned = new Set(rules.map(([g, r]) => `${g}>${r}`));
+  const ok = (g: number, r: number) => g !== r && !banned.has(`${g}>${r}`);
+  if (n <= 9) {
+    const all: number[][] = [], perm: number[] = [], used = Array(n).fill(false);
+    const rec = (i: number) => {
+      if (i === n) { all.push(perm.slice()); return; }
+      for (let r = 0; r < n; r++) if (!used[r] && ok(i, r)) { used[r] = true; perm[i] = r; rec(i + 1); used[r] = false; }
+    };
+    rec(0);
+    const noSwap = all.filter((p) => p.every((r, g) => p[r] !== g));
+    const pool = noSwap.length ? noSwap : all;
+    return pool.length ? { perm: pool[randInt(pool.length)], combos: pool.length } : null;
+  }
+  for (let t = 0; t < 200000; t++) {
+    const p = [...Array(n).keys()];
+    for (let i = n - 1; i > 0; i--) { const j = randInt(i + 1); [p[i], p[j]] = [p[j], p[i]]; }
+    if (p.every((r, g) => ok(g, r) && p[r] !== g)) return { perm: p, combos: 0 };
+  }
+  return null;
+}
+
+/* ---------------- e-mail ---------------- */
+
+let transport: ReturnType<typeof nodemailer.createTransport> | null = null;
+async function mail(to: string, subject: string, title: string, paragraphs: string[], button: { label: string; url: string }, quote?: string) {
+  transport ??= nodemailer.createTransport({
+    host: 'smtp-relay.brevo.com', port: 465, secure: true,
+    auth: { user: Deno.env.get('BREVO_SMTP_LOGIN')!, pass: Deno.env.get('BREVO_SMTP_KEY')! },
+  });
+  const html = `<!doctype html><html lang="fr"><body style="margin:0;background:#0f1a33;font-family:Arial,Helvetica,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0f1a33;padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#182647;border-radius:18px;overflow:hidden">
+<tr><td style="background:#c8323c;padding:18px 24px;color:#ffcf6b;font-size:14px;font-weight:bold;letter-spacing:2px;text-transform:uppercase">Atelier du Père Noël Vidale</td></tr>
+<tr><td style="padding:28px 24px 8px;color:#f6f3ee">
+<h1 style="margin:0 0 16px;font-size:26px;line-height:1.2;color:#f6f3ee">${esc(title)}</h1>
+${paragraphs.map((p) => `<p style="margin:0 0 14px;font-size:16px;line-height:1.5;color:#dfe5f1">${esc(p)}</p>`).join('')}
+${quote ? `<p style="margin:0 0 18px;padding:14px 16px;background:#f3e6c4;color:#3b2414;border-radius:10px;font-size:16px;line-height:1.5;white-space:pre-wrap">${esc(quote)}</p>` : ''}
+<p style="margin:22px 0 26px"><a href="${esc(button.url)}" style="display:inline-block;background:#ffcf6b;color:#3b2414;text-decoration:none;font-weight:bold;font-size:16px;padding:14px 22px;border-radius:999px">${esc(button.label)}</a></p>
+<p style="margin:0 0 22px;font-size:13px;line-height:1.5;color:#aebbd6">Ce lien est personnel : ne le transfère à personne, il dévoilerait ta mission.</p>
+</td></tr></table></td></tr></table></body></html>`;
+  const text = [title, '', ...paragraphs, ...(quote ? ['', `« ${quote} »`] : []), '', `${button.label} : ${button.url}`,
+    '', 'Ce lien est personnel : ne le transfère à personne.'].join('\n');
+  await transport.sendMail({ from: { name: SENDER_NAME, address: Deno.env.get('SMTP_SENDER_EMAIL')! }, to, subject, html, text });
+}
+
+const link = (tok: string) => `${SITE}#santa-${tok}`;
+
+async function sendInvite(p: { id: string; name: string; email: string; token: string }, ev: { name: string; budget: string; exchange_date: string }) {
+  const info = [ev.budget && `Budget : ${ev.budget}.`, ev.exchange_date && `Échange des cadeaux : ${ev.exchange_date}.`].filter(Boolean).join(' ');
+  await mail(p.email, 'Le Père Noël Vidale t’a confié une mission secrète', `Bonjour ${p.name} !`, [
+    `Le tirage au sort de « ${ev.name} » a eu lieu. Le Père Noël Vidale t’attend dans son atelier pour te révéler à qui tu offriras un cadeau.`,
+    ...(info ? [info] : []),
+    'Sur ta page, tu pourras aussi écrire anonymement à la personne tirée pour lui demander ce qui lui ferait plaisir.',
+  ], { label: 'Découvrir ma mission', url: link(p.token) });
+  await sql`update santa.participants set invite_sent_at = now(), invite_count = invite_count + 1 where id = ${p.id}`;
+}
+
+/* ---------------- actions ---------------- */
+
+async function create(b: any) {
+  const code = Deno.env.get('SANTA_ORGANIZER_CODE');
+  if (!code || !sameSecret(String(b.code ?? '').trim(), code)) throw new Oops(403, 'Code organisateur incorrect.');
+
+  const list = Array.isArray(b.participants) ? b.participants : [];
+  if (list.length < 3 || list.length > 20) throw new Oops(400, 'Il faut entre 3 et 20 participants.');
+  const people = list.map((p: any) => ({ name: clean(p?.name, 24), email: clean(p?.email, 120).toLowerCase() }));
+  const names = new Set<string>(), emails = new Set<string>();
+  for (const p of people) {
+    if (!p.name) throw new Oops(400, 'Chaque participant a besoin d’un prénom.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(p.email)) throw new Oops(400, `L’adresse mail de ${p.name} n’est pas valide.`);
+    const k = p.name.toLocaleLowerCase('fr');
+    if (names.has(k)) throw new Oops(400, `« ${p.name} » apparaît deux fois.`);
+    if (emails.has(p.email)) throw new Oops(400, `L’adresse de ${p.name} est déjà utilisée par un autre participant.`);
+    names.add(k); emails.add(p.email);
+  }
+  const n = people.length;
+  const rules: [number, number][] = (Array.isArray(b.rules) ? b.rules : [])
+    .filter((r: any) => Array.isArray(r) && Number.isInteger(r[0]) && Number.isInteger(r[1]) && r[0] >= 0 && r[1] >= 0 && r[0] < n && r[1] < n)
+    .map((r: number[]) => [r[0], r[1]]);
+  const result = draw(n, rules);
+  if (!result) throw new Oops(400, 'Avec ces interdictions, aucun tirage n’est possible. Retire une règle et réessaie.');
+
+  const ev = { name: clean(b.name, 60) || 'Secret Santa', budget: clean(b.budget, 30), exchange_date: clean(b.date, 40) };
+  const admin = token(30);
+  const rows = people.map((p, i) => ({ ...p, idx: i, elf: i % 8, token: token() }));
+
+  const created = await sql.begin(async (tx) => {
+    const [e] = await tx`insert into santa.events (name, budget, exchange_date, admin_token, combos)
+      values (${ev.name}, ${ev.budget}, ${ev.exchange_date}, ${admin}, ${result.combos}) returning id`;
+    const ins = await tx`insert into santa.participants ${tx(rows.map((r) => ({ event_id: e.id, idx: r.idx, name: r.name, email: r.email, elf: r.elf, token: r.token })))}
+      returning id, idx`;
+    const idOf = new Map(ins.map((r: any) => [r.idx, r.id]));
+    for (let g = 0; g < n; g++) {
+      await tx`update santa.participants set receiver_id = ${idOf.get(result.perm[g])} where id = ${idOf.get(g)}`;
+    }
+    return rows.map((r) => ({ ...r, id: idOf.get(r.idx) as string }));
+  });
+
+  const failed: string[] = [];
+  for (const p of created) {
+    try { await sendInvite(p, ev); } catch (e) {
+      console.error('santa: invite failed', e instanceof Error ? e.name : 'unknown');
+      failed.push(p.name);
+    }
+  }
+  return { admin, combos: result.combos, failed };
+}
+
+async function eventByAdmin(admin: unknown) {
+  const [ev] = await sql`select * from santa.events where admin_token = ${String(admin ?? '')}`;
+  if (!ev) throw new Oops(404, 'Ce lien organisateur n’existe pas.');
+  return ev;
+}
+
+async function status(b: any) {
+  const ev = await eventByAdmin(b.admin);
+  const people = await sql`select idx, name, email, elf, invite_sent_at, opened_at from santa.participants where event_id = ${ev.id} order by idx`;
+  return {
+    event: { name: ev.name, budget: ev.budget, date: ev.exchange_date, combos: ev.combos },
+    participants: people.map((p: any) => ({ idx: p.idx, name: p.name, email: p.email, elf: p.elf, sent: !!p.invite_sent_at, opened: !!p.opened_at })),
+  };
+}
+
+async function resend(b: any) {
+  const ev = await eventByAdmin(b.admin);
+  const [p] = await sql`select id, name, email, token, invite_count from santa.participants where event_id = ${ev.id} and idx = ${Number(b.idx)}`;
+  if (!p) throw new Oops(404, 'Participant introuvable.');
+  if (p.invite_count >= 6) throw new Oops(429, `Le mail de ${p.name} a déjà été envoyé plusieurs fois. Vérifie son adresse ou ses spams.`);
+  try { await sendInvite(p, ev); } catch { throw new Oops(502, `Le mail de ${p.name} n’a pas pu partir. Réessaie plus tard.`); }
+  return { ok: true };
+}
+
+async function participantByToken(tok: unknown) {
+  const t = String(tok ?? '');
+  if (!/^[a-z2-9]{20,40}$/.test(t)) throw new Oops(404, 'Ce lien est incomplet.');
+  const [p] = await sql`
+    select p.*, e.name as event_name, e.budget, e.exchange_date,
+           r.name as receiver_name, r.elf as receiver_elf, r.email as receiver_email, r.token as receiver_token,
+           s.id as santa_id, s.name as santa_name, s.email as santa_email, s.token as santa_token
+    from santa.participants p
+    join santa.events e on e.id = p.event_id
+    join santa.participants r on r.id = p.receiver_id
+    join santa.participants s on s.receiver_id = p.id
+    where p.token = ${t}`;
+  if (!p) throw new Oops(404, 'Ce lien ne correspond à aucune mission.');
+  return p;
+}
+
+async function thread(giverId: string, meIsGiver: boolean) {
+  const rows = await sql`select id, from_giver, body, created_at from santa.messages where giver_id = ${giverId} order by id`;
+  return rows.map((m: any) => ({ id: Number(m.id), mine: m.from_giver === meIsGiver, body: m.body, at: m.created_at }));
+}
+
+async function me(b: any) {
+  const p = await participantByToken(b.token);
+  if (!p.opened_at) await sql`update santa.participants set opened_at = now() where id = ${p.id}`;
+  return {
+    event: { name: p.event_name, budget: p.budget, date: p.exchange_date },
+    me: { name: p.name, elf: p.elf },
+    receiver: { name: p.receiver_name, elf: p.receiver_elf },
+    toReceiver: await thread(p.id, true),
+    fromSanta: await thread(p.santa_id, false),
+  };
+}
+
+async function send(b: any) {
+  const p = await participantByToken(b.token);
+  const body = String(b.body ?? '').trim().slice(0, 1000);
+  if (!body) throw new Oops(400, 'Ton message est vide.');
+  const [{ count }] = await sql`select count(*)::int as count from santa.messages m
+    where m.created_at > now() - interval '1 hour'
+      and ((m.giver_id = ${p.id} and m.from_giver) or (m.giver_id = ${p.santa_id} and not m.from_giver))`;
+  if (count >= 40) throw new Oops(429, 'Tu as envoyé beaucoup de messages. Patiente un peu avant d’en écrire d’autres.');
+
+  const toReceiver = b.to === 'receiver';
+  const giverId = toReceiver ? p.id : p.santa_id;
+  await sql`insert into santa.messages (giver_id, from_giver, body) values (${giverId}, ${toReceiver}, ${body})`;
+
+  // E-mail the other side, at most once per conversation every MAIL_GAP_MIN minutes.
+  const recipient = toReceiver
+    ? { id: p.receiver_id, name: p.receiver_name, email: p.receiver_email, token: p.receiver_token }
+    : { id: p.santa_id, name: p.santa_name, email: p.santa_email, token: p.santa_token };
+  const kind = `msg:${giverId}`;
+  const [slot] = await sql`
+    insert into santa.mail_throttle (participant_id, kind, last_sent_at) values (${recipient.id}, ${kind}, now())
+    on conflict (participant_id, kind) do update set last_sent_at = now()
+      where santa.mail_throttle.last_sent_at < now() - make_interval(mins => ${MAIL_GAP_MIN})
+    returning 1`;
+  if (slot) {
+    try {
+      if (toReceiver) {
+        await mail(recipient.email, 'Ton lutin secret t’a écrit', `Bonjour ${recipient.name} !`, [
+          'La personne qui te prépare un cadeau t’a laissé un message. Elle reste anonyme : réponds-lui depuis ta page pour lui donner des idées.',
+        ], { label: 'Répondre à mon lutin secret', url: link(recipient.token) }, body);
+      } else {
+        await mail(recipient.email, `${p.name} t’a répondu`, `Bonjour ${recipient.name} !`, [
+          `${p.name}, la personne à qui tu offres un cadeau, t’a écrit. Ne t’inquiète pas, ton identité reste secrète.`,
+        ], { label: `Répondre à ${p.name}`, url: link(recipient.token) }, body);
+      }
+    } catch (e) {
+      console.error('santa: message mail failed', e instanceof Error ? e.name : 'unknown');
+    }
+  }
+  return { thread: await thread(giverId, toReceiver), emailed: !!slot };
+}

@@ -215,9 +215,43 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 .rule-form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; font-size: .92rem; }
 .rule-form select { background: var(--night); color: var(--snow); border: 1px solid var(--night-3); border-radius: 10px; padding: .5rem .6rem; font: inherit; max-width: 100%; }
 .rule-form label.both { display: flex; gap: .35rem; align-items: center; color: var(--frost); }
-details.site-url { font-size: .88rem; color: var(--frost); }
-details.site-url summary { cursor: pointer; }
-details.site-url .extra { margin-top: .6rem; }
+.name-field .stack { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.name-field .stack input { padding-block: .3rem; }
+.name-field .stack input[type="email"] { font-size: .88rem; color: var(--frost); }
+.extras.three { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.chips { display: flex; gap: .35rem; flex-wrap: wrap; margin-top: .35rem; }
+.chip { font-size: .72rem; font-weight: 800; padding: .15rem .55rem; border-radius: 999px; background: var(--night-3); color: var(--frost); }
+.chip.ok { background: color-mix(in srgb, var(--pine) 45%, var(--night)); color: #c4f2da; }
+.admin-box { display: flex; flex-direction: column; gap: .4rem; }
+.admin-row { display: flex; gap: .5rem; align-items: center; background: var(--night); border-radius: 12px; padding: .4rem .4rem .4rem .8rem; }
+.admin-row code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .78rem; color: var(--frost); }
+.row-note { font-size: .8rem; color: #ff9aa2; margin-top: .25rem; }
+
+/* ---------- Chat ---------- */
+.chat { width: 100%; display: flex; flex-direction: column; gap: 1.25rem; text-align: left; }
+.chat-head { display: flex; gap: .8rem; align-items: center; }
+.chat-head > div:last-child { min-width: 0; }
+.chat-head h2 { font-size: clamp(1.6rem, 6vw, 2rem); overflow-wrap: anywhere; }
+.chat-avatar { width: 54px; flex: none; }
+.chat-avatar.mystery { height: 54px; border-radius: 50%; background: var(--night-3); border: 2px dashed var(--glow); display: grid; place-items: center; font-family: var(--display); font-size: 1.9rem; color: var(--glow); }
+.msgs { display: flex; flex-direction: column; gap: .6rem; max-height: 340px; min-height: 96px; overflow-y: auto; padding: .8rem; background: var(--night); border-radius: 16px; }
+.msgs .empty { color: var(--frost); font-size: .92rem; margin: auto 0; text-align: center; }
+.msg { max-width: 85%; display: flex; flex-direction: column; gap: .2rem; }
+.msg p { padding: .55rem .85rem; border-radius: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.mine { align-self: flex-end; align-items: flex-end; }
+.msg.mine p { background: var(--glow); color: var(--ink); border-bottom-right-radius: 4px; }
+.msg.theirs { align-self: flex-start; }
+.msg.theirs p { background: var(--snow); color: var(--ink); border-bottom-left-radius: 4px; }
+.msg .at { font-size: .72rem; color: var(--frost); }
+.ideas { display: flex; flex-wrap: wrap; gap: .4rem; }
+.ideas button { border: 1px solid var(--night-3); background: transparent; color: var(--frost); border-radius: 999px; padding: .35rem .75rem; font-size: .82rem; text-align: left; }
+.ideas button:hover { border-color: var(--glow); color: var(--snow); }
+.chat-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }
+.chat-form textarea { width: 100%; resize: vertical; min-height: 3.2em; background: var(--night); color: var(--snow); border: 1px solid var(--night-3); border-radius: 14px; padding: .7rem .85rem; font: inherit; }
+.chat-form textarea:focus-visible { outline: 3px solid var(--glow); outline-offset: 2px; }
+.chat-status { grid-column: 1 / -1; font-size: .85rem; color: var(--frost); min-height: 1.2em; }
+.chat-status.bad { color: #ff9aa2; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---------- Draw animation ---------- */
 .stage { display: flex; flex-direction: column; align-items: center; gap: 1rem; text-align: center; }
@@ -355,7 +389,7 @@ details.site-url .extra { margin-top: .6rem; }
       <div class="intro">
         <span class="eyebrow">Secret Santa · 8 lutins</span>
         <h1>La maison du <em>Père Noël Vidale</em></h1>
-        <p class="muted">Inscris les 8 lutins et lance le tirage. Le Père Noël Vidale prépare une mission secrète pour chacun et tu reçois 8 liens personnels à envoyer. Chaque lutin découvre la sienne sur son téléphone, sans compte et sans application.</p>
+        <p class="muted">Inscris les 8 lutins avec leur adresse mail, puis lance le tirage. Le Père Noël Vidale tire au sort en secret et envoie à chacun un mail avec sa mission : personne ne sait qui offre à qui, pas même toi. Sur sa page, chaque lutin peut écrire anonymement à la personne tirée pour lui demander ses envies.</p>
       </div>
       <div class="house-box" data-house="hero"></div>
     </div>
@@ -364,10 +398,10 @@ details.site-url .extra { margin-top: .6rem; }
     <div id="setup" class="panel">
       <div class="panel-head">
         <h2>Les lutins</h2>
-        <span class="hint">Chaque lutin reçoit son propre costume</span>
+        <span class="hint">Prénom et adresse mail de chaque lutin</span>
       </div>
       <div class="names" id="names"></div>
-      <div class="extras">
+      <div class="extras three">
         <div class="extra">
           <label for="budget">Budget par cadeau</label>
           <input id="budget" type="text" maxlength="20" placeholder="ex. 20 €">
@@ -375,6 +409,10 @@ details.site-url .extra { margin-top: .6rem; }
         <div class="extra">
           <label for="when">Date de l'échange</label>
           <input id="when" type="text" maxlength="40" placeholder="ex. 24 décembre">
+        </div>
+        <div class="extra">
+          <label for="code">Code organisateur</label>
+          <input id="code" type="password" maxlength="60" autocomplete="off" placeholder="Reçu de Claude">
         </div>
       </div>
       <div class="rules-box">
@@ -391,16 +429,9 @@ details.site-url .extra { margin-top: .6rem; }
           <button class="btn ghost small" id="rule-add" type="button">Ajouter</button>
         </div>
       </div>
-      <details class="site-url">
-        <summary>Adresse du site utilisée dans les liens</summary>
-        <div class="extra">
-          <label for="base">Adresse publique</label>
-          <input id="base" type="url" spellcheck="false">
-        </div>
-      </details>
       <p class="error" id="setup-error" role="alert"></p>
       <div class="actions">
-        <button class="btn" id="go">Lancer le tirage</button>
+        <button class="btn" id="go">Lancer le tirage et envoyer les mails</button>
       </div>
     </div>
 
@@ -411,19 +442,23 @@ details.site-url .extra { margin-top: .6rem; }
       <div class="draw-status" id="draw-status"></div>
     </div>
 
-    <!-- Step 3: links -->
+    <!-- Step 3: follow-up -->
     <div id="links-panel" class="panel" hidden>
       <div class="panel-head">
-        <h2>Les missions sont prêtes</h2>
+        <h2>Les missions sont parties !</h2>
         <span class="hint" id="links-meta"></span>
       </div>
       <div class="warn" role="note">
-        <span>Envoie à chaque lutin <b>son</b> lien, par message privé. N'ouvre que le tien : les autres liens dévoilent la mission de quelqu'un d'autre.</span>
+        <span>Chaque lutin a reçu un mail avec <b>son</b> lien personnel. Personne ne connaît les paires, pas même toi. Si quelqu'un ne trouve pas son mail, dis-lui de regarder dans ses spams, ou renvoie-le d'ici.</span>
       </div>
       <div class="links" id="links"></div>
+      <div class="admin-box">
+        <span class="hint">Ton lien organisateur, pour revenir suivre les envois depuis n'importe quel appareil :</span>
+        <div class="admin-row"><code id="admin-link"></code><button class="btn ghost small" id="copy-admin">Copier</button></div>
+      </div>
       <div class="foot">
-        <span class="hint">Les liens restent valables même si tu fermes cette page.</span>
-        <button class="btn ghost small" id="reset">Refaire le tirage</button>
+        <button class="btn ghost small" id="refresh">Actualiser</button>
+        <button class="btn ghost small" id="reset">Nouveau tirage</button>
       </div>
     </div>
   </section>
@@ -480,11 +515,42 @@ details.site-url .extra { margin-top: .6rem; }
 
     <div class="taps" id="taps" aria-hidden="true"><i></i><i></i><i></i></div>
     <p id="elf-hint" class="muted" aria-live="polite"></p>
+    <section id="chat" class="chat" hidden aria-label="Discussions secrètes">
+      <div class="panel">
+        <div class="chat-head">
+          <div class="chat-avatar" id="chat-r-avatar"></div>
+          <div><span class="eyebrow">Ta mission</span><h2>Écris à <span id="chat-r-name"></span></h2></div>
+        </div>
+        <p class="hint" id="chat-r-note"></p>
+        <div class="msgs" id="msgs-r" aria-live="polite"></div>
+        <div class="ideas" id="ideas"></div>
+        <form class="chat-form" id="form-r">
+          <label class="sr" for="ta-r">Ton message</label>
+          <textarea id="ta-r" rows="2" maxlength="1000" placeholder="Demande-lui ce qui lui ferait plaisir…"></textarea>
+          <button class="btn" type="submit">Envoyer</button>
+          <p class="chat-status" role="status"></p>
+        </form>
+      </div>
+      <div class="panel">
+        <div class="chat-head">
+          <div class="chat-avatar mystery" aria-hidden="true">?</div>
+          <div><span class="eyebrow">Quelqu'un te prépare un cadeau</span><h2>Ton lutin secret</h2></div>
+        </div>
+        <p class="hint">Réponds à ses questions ou donne-lui des idées. Tu découvriras qui c'est le jour de l'échange.</p>
+        <div class="msgs" id="msgs-s" aria-live="polite"></div>
+        <form class="chat-form" id="form-s">
+          <label class="sr" for="ta-s">Ton message</label>
+          <textarea id="ta-s" rows="2" maxlength="1000" placeholder="Donne une idée à ton lutin secret…"></textarea>
+          <button class="btn" type="submit">Envoyer</button>
+          <p class="chat-status" role="status"></p>
+        </form>
+      </div>
+    </section>
     <button class="btn ghost small" id="replay" hidden>Revoir l'animation</button>
 
     <div id="bad-link" class="panel center" hidden>
       <h2>Ce lien est abîmé</h2>
-      <p class="muted">Il manque un morceau de l'adresse. Demande à l'organisateur de te renvoyer ton lien en entier.</p>
+      <p class="muted" id="bad-text">Il manque un morceau de l'adresse. Demande à l'organisateur de te renvoyer ton lien en entier.</p>
     </div>
   </section>
 </div>
@@ -508,6 +574,18 @@ details.site-url .extra { margin-top: .6rem; }
   ];
   const KEY = "santa-lutins-v3";
   const PREFIX = "lutin-";
+  const API = "https://wneoydakzedxmtcwxbvk.supabase.co/functions/v1/santa";
+  const ANON = "sb_publishable_YW7H65Ec43fyKJEMNW2oaA_dqwlGtDW";
+  async function api(action, payload) {
+    let r;
+    try {
+      r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json", apikey: ANON, Authorization: `Bearer ${ANON}` }, body: JSON.stringify({ action, ...payload }) });
+    } catch { throw new Error("Impossible de joindre l'atelier. Vérifie ta connexion internet et réessaie."); }
+    let data = {};
+    try { data = await r.json(); } catch {}
+    if (!r.ok) throw new Error(data.error || "L'atelier ne répond pas. Réessaie dans un instant.");
+    return data;
+  }
   const $ = (id) => document.getElementById(id);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const wait = (ms) => new Promise((r) => setTimeout(r, reduced ? Math.min(ms, 60) : ms));
@@ -720,6 +798,7 @@ details.site-url .extra { margin-top: .6rem; }
   let state = load() || { names: DEFAULT_NAMES.slice(), budget: "80 € maximum", when: "", base: "", tokens: null, rules: DEFAULT_RULES.map((r) => r.slice()) };
   if (!Array.isArray(state.names) || state.names.length !== N) state.names = DEFAULT_NAMES.slice();
   if (!Array.isArray(state.rules)) state.rules = DEFAULT_RULES.map((r) => r.slice());
+  if (!Array.isArray(state.emails) || state.emails.length !== N) state.emails = Array(N).fill("");
 
   function renderSetup() {
     const box = $("names");
@@ -727,13 +806,13 @@ details.site-url .extra { margin-top: .6rem; }
     state.names.forEach((name, i) => {
       const f = document.createElement("div");
       f.className = "name-field";
-      f.innerHTML = `<span class="elf-mini">${elfSVG(i)}</span><input id="name-${i}" type="text" maxlength="24" autocomplete="off" aria-label="Lutin ${i + 1}" placeholder="Prénom du lutin ${i + 1}">`;
-      f.querySelector("input").value = name;
+      f.innerHTML = `<span class="elf-mini">${elfSVG(i)}</span><div class="stack"><input id="name-${i}" type="text" maxlength="24" autocomplete="off" aria-label="Prénom du lutin ${i + 1}" placeholder="Prénom du lutin ${i + 1}"><input id="email-${i}" type="email" maxlength="120" autocomplete="off" spellcheck="false" aria-label="Adresse mail du lutin ${i + 1}" placeholder="adresse@mail.fr"></div>`;
+      f.querySelector(`#name-${i}`).value = name;
+      f.querySelector(`#email-${i}`).value = state.emails[i] || "";
       box.appendChild(f);
     });
     $("budget").value = state.budget || "";
     $("when").value = state.when || "";
-    $("base").value = state.base || defaultBase();
     renderRules();
   }
 
@@ -791,10 +870,17 @@ details.site-url .extra { margin-top: .6rem; }
       if (seen.has(k)) { fields[i].classList.add("bad"); fields[seen.get(k)].classList.add("bad"); error ||= `« ${n} » apparaît deux fois. Ajoute une initiale pour les distinguer.`; }
       else seen.set(k, i);
     });
-    const base = $("base").value.trim();
-    if (!error && !/^https?:\/\/\S+$/.test(base)) error = "L'adresse du site doit commencer par https://";
+    const emails = [...Array(N).keys()].map((i) => $(`email-${i}`).value.trim().toLowerCase());
+    const seenMail = new Map();
+    emails.forEach((m, i) => {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(m)) { fields[i].classList.add("bad"); error ||= `L'adresse mail de ${names[i] || "ce lutin"} manque ou n'est pas valide.`; return; }
+      if (seenMail.has(m)) { fields[i].classList.add("bad"); fields[seenMail.get(m)].classList.add("bad"); error ||= `Deux lutins ont la même adresse mail (${m}).`; }
+      else seenMail.set(m, i);
+    });
+    const code = $("code").value.trim();
+    if (!error && !code) error = "Saisis le code organisateur pour lancer le tirage.";
     $("setup-error").textContent = error;
-    return error ? null : { names, base: base.replace(/#.*$/, "") };
+    return error ? null : { names, emails, code };
   }
 
   function showOrgStep(step) {
@@ -804,31 +890,38 @@ details.site-url .extra { margin-top: .6rem; }
     document.querySelector("#organizer .hero").hidden = step === "drawing";
   }
 
+  $("names").addEventListener("input", () => {
+    state.names = [...Array(N).keys()].map((i) => $(`name-${i}`).value); state.emails = [...Array(N).keys()].map((i) => $(`email-${i}`).value.trim()); save();
+  });
   $("go").addEventListener("click", async () => {
     const r = readSetup();
     if (!r) return;
-    state.names = r.names;
-    state.base = r.base;
-    state.budget = $("budget").value.trim();
-    state.when = $("when").value.trim();
-    const options = validDraws(N, state.rules);
-    if (!options.length) {
+    Object.assign(state, { names: r.names, emails: r.emails, budget: $("budget").value.trim(), when: $("when").value.trim() });
+    save();
+    if (!validDraws(N, state.rules).length) {
       $("setup-error").textContent = "Avec ces interdictions, aucun tirage n'est possible. Retire une règle et réessaie.";
       return;
     }
-    const cycle = options[rand(options.length)];
-    state.combos = options.length;
-    state.tokens = state.names.map((from, i) =>
-      makeToken({ elf: i, from, to: state.names[cycle[i]], budget: state.budget, when: state.when }));
-    state.drawnAt = new Date().toISOString();
-    save();
-    await runDraw();
-    renderLinks();
-    showOrgStep("links");
-    $("links-panel").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    const btn = $("go");
+    btn.disabled = true; btn.textContent = "Le Père Noël Vidale tire au sort et envoie les mails…";
+    let res;
+    try {
+      res = await api("create", {
+        code: r.code, name: "Secret Santa Vidale", budget: state.budget, date: state.when,
+        participants: state.names.map((name, i) => ({ name, email: state.emails[i] })), rules: state.rules,
+      });
+    } catch (e) {
+      $("setup-error").textContent = e.message;
+      return;
+    } finally {
+      btn.disabled = false; btn.textContent = "Lancer le tirage et envoyer les mails";
+    }
+    state.admin = res.admin; state.combos = res.combos; save();
+    await runDraw(res.failed || []);
+    location.hash = "orga-" + res.admin;
   });
 
-  async function runDraw() {
+  async function runDraw(failed = []) {
     showOrgStep("drawing");
     window.scrollTo({ top: 0 });
     const house = document.querySelector('[data-house="draw"] .house');
@@ -858,50 +951,72 @@ details.site-url .extra { margin-top: .6rem; }
     await wait(1800);
     house.parentElement.classList.remove("santa-in");
     house.classList.remove("open");
-    status.textContent = "Les missions sont prêtes !";
+    status.textContent = failed.length ? `Missions tirées ! ${failed.length} mail(s) n'ont pas pu partir.` : "Les 8 mails sont partis !";
     sfxChime();
     confetti();
     await wait(900);
   }
 
-  function linkFor(i) { return `${state.base || defaultBase()}#${state.tokens[i]}`; }
-  function messageFor(i) {
-    const name = state.names[i];
-    return `Salut ${name} ! Le Père Noël Vidale t'a confié une mission secrète pour notre Secret Santa. Ouvre ton lien perso et ne le partage avec personne : ${linkFor(i)}`;
+  const adminUrl = (a) => `${PUBLIC_URL}#orga-${a}`;
+  async function showStatus(admin) {
+    $("elf-view").hidden = true;
+    $("organizer").hidden = false;
+    showOrgStep("links");
+    $("admin-link").textContent = adminUrl(admin);
+    $("links").innerHTML = '<p class="hint">Chargement du suivi…</p>';
+    try {
+      const d = await api("status", { admin });
+      state.admin = admin; save();
+      paintStatus(d, admin);
+    } catch (e) {
+      $("links").innerHTML = "";
+      const p = document.createElement("p"); p.className = "error"; p.textContent = e.message; $("links").appendChild(p);
+    }
   }
-
-  function renderLinks() {
+  function paintStatus(d, admin) {
     const box = $("links");
     box.innerHTML = "";
-    state.names.forEach((name, i) => {
+    const opened = d.participants.filter((p) => p.opened).length;
+    const bits = [];
+    if (d.event.budget) bits.push(`Budget ${d.event.budget}`);
+    if (d.event.date) bits.push(`Échange le ${d.event.date}`);
+    bits.push(`${opened} / ${d.participants.length} missions ouvertes`);
+    $("links-meta").textContent = bits.join(" · ");
+    for (const p of d.participants) {
       const card = document.createElement("div");
       card.className = "link-card";
-      card.innerHTML = `<div>${elfSVG(i)}</div>
-        <div style="min-width:0"><div class="who"></div><div class="url"></div></div>
-        <div class="btns"><button class="btn gold small" data-act="msg">Copier le message</button><button class="btn ghost small" data-act="link">Copier le lien</button></div>`;
-      card.querySelector(".who").textContent = `Lutin ${name}`;
-      card.querySelector(".url").textContent = linkFor(i);
-      card.querySelector('[data-act="msg"]').addEventListener("click", (e) => copyText(messageFor(i), e.currentTarget, "Copier le message"));
-      card.querySelector('[data-act="link"]').addEventListener("click", (e) => copyText(linkFor(i), e.currentTarget, "Copier le lien"));
+      card.innerHTML = `<div>${elfSVG(p.elf)}</div>
+        <div style="min-width:0"><div class="who"></div><div class="url"></div>
+          <div class="chips"><span class="chip ${p.sent ? "ok" : ""}">${p.sent ? "Mail envoyé" : "Mail non parti"}</span><span class="chip ${p.opened ? "ok" : ""}">${p.opened ? "Mission ouverte" : "Pas encore ouverte"}</span></div>
+          <div class="row-note" hidden></div></div>
+        <div class="btns"><button class="btn ghost small">Renvoyer le mail</button></div>`;
+      card.querySelector(".who").textContent = `Lutin ${p.name}`;
+      card.querySelector(".url").textContent = p.email;
+      const btn = card.querySelector("button"), note = card.querySelector(".row-note");
+      btn.addEventListener("click", async () => {
+        btn.disabled = true; btn.textContent = "Envoi…"; note.hidden = true;
+        try { await api("resend", { admin, idx: p.idx }); btn.textContent = "Renvoyé !"; btn.classList.add("copied"); }
+        catch (e) { btn.textContent = "Renvoyer le mail"; note.textContent = e.message; note.hidden = false; }
+        finally { btn.disabled = false; }
+      });
       box.appendChild(card);
-    });
-    const bits = [];
-    if (state.budget) bits.push(`Budget ${state.budget}`);
-    if (state.when) bits.push(`Échange le ${state.when}`);
-    $("links-meta").textContent = bits.join(" · ");
-    armed = false; $("reset").textContent = "Refaire le tirage";
+    }
+    armed = false; $("reset").textContent = "Nouveau tirage";
   }
+  $("copy-admin").addEventListener("click", (e) => copyText(adminUrl(state.admin), e.currentTarget, "Copier"));
+  $("refresh").addEventListener("click", () => state.admin && showStatus(state.admin));
 
   let armed = false;
   $("reset").addEventListener("click", () => {
     if (!armed) {
       armed = true;
-      $("reset").textContent = "Les anciens liens ne marcheront plus. Confirmer ?";
-      setTimeout(() => { if (armed) { armed = false; $("reset").textContent = "Refaire le tirage"; } }, 5000);
+      $("reset").textContent = "Tout le monde recevra un nouveau mail. Confirmer ?";
+      setTimeout(() => { if (armed) { armed = false; $("reset").textContent = "Nouveau tirage"; } }, 5000);
       return;
     }
     armed = false;
-    state.tokens = null; save();
+    state.admin = null; save();
+    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
     renderSetup(); showOrgStep("setup");
   });
 
@@ -932,7 +1047,7 @@ details.site-url .extra { margin-top: .6rem; }
 
   function startMission() {
     const m = mission, id = ++flow, alive = () => id === flow;
-    ["scene-scroll", "scene-shop", "bad-link", "replay", "santa-say"].forEach((k) => ($(k).hidden = true));
+    ["scene-scroll", "scene-shop", "bad-link", "replay", "santa-say", "chat"].forEach((k) => ($(k).hidden = true));
     $("scene-door").hidden = false; $("taps").hidden = false;
     const yard = $("scene-door");
     yard.classList.remove("enter", "santa-in", "santa-out", "shake");
@@ -1030,8 +1145,10 @@ details.site-url .extra { margin-top: .6rem; }
     };
   }
 
-  function showScroll(m) {
+  function showScroll(m, quiet = false) {
     $("scene-shop").hidden = true;
+    $("scene-door").hidden = true;
+    $("bad-link").hidden = true;
     $("taps").hidden = true;
     $("elf-eyebrow").textContent = "Mission reçue";
     $("elf-title").textContent = `Bravo, lutin ${m.from} !`;
@@ -1044,9 +1161,78 @@ details.site-url .extra { margin-top: .6rem; }
     if (m.when) { const s = document.createElement("span"); s.innerHTML = "Échange <b></b>"; s.querySelector("b").textContent = m.when; meta.appendChild(s); }
     $("scene-scroll").hidden = false;
     $("replay").hidden = false;
-    say(`Ho ho ho ! Garde bien le secret, lutin ${m.from}. Je compte sur toi !`);
-    confetti();
-    sparkle(...centerOf($("scroll-target")), 40);
+    say(m.server
+      ? `Ho ho ho ! Garde bien le secret, lutin ${m.from}. Écris à ${m.to} juste en dessous pour savoir ce qui lui ferait plaisir !`
+      : `Ho ho ho ! Garde bien le secret, lutin ${m.from}. Je compte sur toi !`);
+    if (m.server) {
+      try { localStorage.setItem("santa-seen-" + m.token.slice(0, 12), "1"); } catch {}
+      renderChat();
+    }
+    if (!quiet) { confetti(); sparkle(...centerOf($("scroll-target")), 40); }
+  }
+
+  /* ================= Chat ================= */
+  let chatData = null, pollTimer = 0;
+  const IDEAS = ["Qu'est-ce qui te ferait vraiment plaisir ?", "Plutôt livre, déco, gourmandise ou sortie ?", "Une taille ou une couleur à connaître ?", "Il y a quelque chose que tu ne veux surtout pas ?"];
+  function fmtTime(iso) {
+    const d = new Date(iso), h = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    return new Date().toDateString() === d.toDateString() ? h : `${d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} · ${h}`;
+  }
+  function renderThread(id, msgs, empty, other) {
+    const box = $(id);
+    box.innerHTML = "";
+    if (!msgs.length) { const p = document.createElement("p"); p.className = "empty"; p.textContent = empty; box.appendChild(p); return; }
+    for (const m of msgs) {
+      const d = document.createElement("div"); d.className = "msg " + (m.mine ? "mine" : "theirs");
+      const b = document.createElement("p"); b.textContent = m.body;
+      const t = document.createElement("span"); t.className = "at"; t.textContent = `${m.mine ? "Toi" : other} · ${fmtTime(m.at)}`;
+      d.append(b, t); box.appendChild(d);
+    }
+    box.scrollTop = box.scrollHeight;
+  }
+  function renderChat() {
+    const d = chatData;
+    if (!d) return;
+    $("chat").hidden = false;
+    $("chat-r-name").textContent = d.receiver.name;
+    $("chat-r-avatar").innerHTML = elfSVG(d.receiver.elf);
+    $("chat-r-note").textContent = `${d.receiver.name} ne saura pas que c'est toi : tu apparais sous le nom « Ton lutin secret ». Un mail l'avertit de ton message.`;
+    renderThread("msgs-r", d.toReceiver, `Pas encore de message. Demande à ${d.receiver.name} ce qui lui ferait plaisir !`, d.receiver.name);
+    renderThread("msgs-s", d.fromSanta, "Ton lutin secret ne t'a pas encore écrit. Tu peux déjà lui laisser des idées.", "Ton lutin secret");
+    const ideas = $("ideas");
+    if (!ideas.children.length) for (const idea of IDEAS) {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = idea;
+      b.addEventListener("click", () => { $("ta-r").value = idea; $("ta-r").focus(); });
+      ideas.appendChild(b);
+    }
+  }
+  async function refreshChat() {
+    if (!mission?.server || document.hidden || $("chat").hidden) return;
+    try { chatData = await api("me", { token: mission.token }); renderChat(); } catch {}
+  }
+  function startPolling() { clearInterval(pollTimer); pollTimer = setInterval(refreshChat, 20000); }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshChat(); });
+  for (const [formId, to] of [["form-r", "receiver"], ["form-s", "santa"]]) {
+    $(formId).addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const form = e.currentTarget, ta = form.querySelector("textarea"), btn = form.querySelector("button"), st = form.querySelector(".chat-status");
+      const body = ta.value.trim();
+      st.classList.remove("bad");
+      if (!body) { st.textContent = "Écris d'abord ton message."; st.classList.add("bad"); return; }
+      btn.disabled = true; btn.textContent = "Envoi…"; st.textContent = "";
+      try {
+        const r = await api("send", { token: mission.token, to, body });
+        if (to === "receiver") chatData.toReceiver = r.thread; else chatData.fromSanta = r.thread;
+        ta.value = "";
+        renderChat();
+        st.textContent = r.emailed ? "Envoyé ! Un mail de notification est parti." : "Envoyé !";
+        sfxChime(); sparkle(...centerOf(btn), 18);
+      } catch (err) {
+        st.textContent = err.message; st.classList.add("bad");
+      } finally {
+        btn.disabled = false; btn.textContent = "Envoyer";
+      }
+    });
   }
   $("replay").addEventListener("click", () => { window.scrollTo({ top: 0 }); startMission(); });
 
@@ -1077,8 +1263,37 @@ details.site-url .extra { margin-top: .6rem; }
   function sfxChime() { const a = audio(); if (!a) return; const t = a.currentTime; [1047, 1319, 1568, 2093, 2637].forEach((f, i) => tone(a, t + i * 0.1, f, 0.9, "triangle", 0.12)); }
 
   /* ================= Routing ================= */
-  function route() {
+  function showElfMessage(title, text) {
+    ["scene-door", "scene-shop", "scene-scroll", "taps", "santa-say", "chat", "replay"].forEach((id) => ($(id).hidden = true));
+    $("elf-eyebrow").textContent = "Mission secrète";
+    $("elf-title").textContent = title; $("elf-sub").textContent = ""; $("elf-hint").textContent = "";
+    $("bad-link").hidden = !text;
+    if (text) $("bad-text").textContent = text;
+  }
+  async function route() {
     const hash = decodeURIComponent(location.hash.slice(1));
+    clearInterval(pollTimer);
+    if (hash.startsWith("santa-")) {
+      const tok = hash.slice(6);
+      $("organizer").hidden = true;
+      $("elf-view").hidden = false;
+      flow++;
+      showElfMessage("Le Père Noël Vidale cherche ta mission…", "");
+      try {
+        const d = await api("me", { token: tok });
+        chatData = d;
+        mission = { server: true, token: tok, elf: d.me.elf, from: d.me.name, to: d.receiver.name, budget: d.event.budget, when: d.event.date };
+        document.title = `Mission de ${d.me.name}`;
+        let seen = false;
+        try { seen = localStorage.getItem("santa-seen-" + tok.slice(0, 12)) === "1"; } catch {}
+        if (seen) showScroll(mission, true); else startMission();
+        startPolling();
+      } catch (e) {
+        showElfMessage("Oups", e.message);
+      }
+      return;
+    }
+    if (hash.startsWith("orga-")) { showStatus(hash.slice(5)); return; }
     if (hash.startsWith(PREFIX)) {
       $("organizer").hidden = true;
       $("elf-view").hidden = false;
@@ -1097,7 +1312,7 @@ details.site-url .extra { margin-top: .6rem; }
       $("organizer").hidden = false;
       document.title = "Secret Santa des lutins";
       renderSetup();
-      if (state.tokens && state.tokens.length === N) { renderLinks(); showOrgStep("links"); }
+      if (state.admin) showStatus(state.admin);
       else showOrgStep("setup");
     }
   }
