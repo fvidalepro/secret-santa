@@ -135,6 +135,27 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @keyframes hop { 0%,100% { transform: translateY(0); } 40% { transform: translateY(-18px) rotate(-4deg); } }
 
+/* Tap cue: pulsing rings + pressing hand + label */
+.tap-cue { position: absolute; left: 50%; top: 80%; width: 0; height: 0; z-index: 4; pointer-events: none; }
+.tap-cue .ring { position: absolute; left: -30px; top: -30px; width: 60px; height: 60px; border-radius: 50%; border: 3px solid var(--glow); box-shadow: 0 0 12px rgba(255,207,107,.7); animation: ring 1.5s ease-out infinite; }
+.tap-cue .ring + .ring { animation-delay: .75s; }
+@keyframes ring { from { transform: scale(.35); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+.tap-cue .hand { position: absolute; left: -15px; top: 2px; width: 36px; animation: press 1.5s ease-in-out infinite; filter: drop-shadow(0 4px 4px rgba(0,0,0,.45)); }
+.tap-cue .hand svg { display: block; width: 100%; height: auto; }
+@keyframes press { 0%,100% { transform: translate(10px, 14px); } 45% { transform: translate(0, 0) scale(.9); } }
+.tap-cue .label {
+  position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  background: var(--glow); color: var(--ink); font-weight: 800; font-size: .9rem; padding: .3rem .8rem; border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.35); animation: nudge 1.5s ease-in-out infinite;
+}
+.tap-cue .label::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: var(--glow); }
+@keyframes nudge { 0%,100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -5px); } }
+.gift .tap-cue { top: 66%; }
+#elf-hint:not(:empty) {
+  background: color-mix(in srgb, var(--glow) 16%, transparent); border: 1px solid color-mix(in srgb, var(--glow) 45%, transparent);
+  color: var(--snow); font-weight: 700; padding: .5rem 1.1rem; border-radius: 999px;
+}
+
 /* Père Noël Vidale */
 .santa-door {
   position: absolute; left: 50%; bottom: 4%; width: 22%; z-index: 2; pointer-events: none;
@@ -420,6 +441,7 @@ details.site-url .extra { margin-top: .6rem; }
       <div class="house-box" data-house="door" style="max-width:none"></div>
       <div class="santa-door" data-santa></div>
       <div class="elf-guest" id="elf-guest"></div>
+      <div class="tap-cue" id="door-cue" aria-hidden="true"><span class="ring"></span><span class="ring"></span><span class="hand"><svg viewBox="0 0 40 50" aria-hidden="true"><path d="M15 5a4 4 0 0 1 8 0v15h1.5a4 4 0 0 1 4 3v0.5a4 4 0 0 1 6.5 3v8.5C35 43 30 47 23 47h-3.5c-5 0-8-2.5-10-6.5l-5-9a3.5 3.5 0 0 1 6-3.6l4.5 5.1z" fill="#f6f3ee" stroke="#3b2414" stroke-width="2.6" stroke-linejoin="round"/></svg></span><span class="label"></span></div>
     </div>
 
     <!-- Scene B: workshop + gift -->
@@ -432,6 +454,7 @@ details.site-url .extra { margin-top: .6rem; }
           <span class="glowburst"></span>
           <span class="base"></span>
           <span class="lid"><span class="bow"></span></span>
+          <span class="tap-cue" id="gift-cue" aria-hidden="true"><span class="ring"></span><span class="ring"></span><span class="hand"><svg viewBox="0 0 40 50" aria-hidden="true"><path d="M15 5a4 4 0 0 1 8 0v15h1.5a4 4 0 0 1 4 3v0.5a4 4 0 0 1 6.5 3v8.5C35 43 30 47 23 47h-3.5c-5 0-8-2.5-10-6.5l-5-9a3.5 3.5 0 0 1 6-3.6l4.5 5.1z" fill="#f6f3ee" stroke="#3b2414" stroke-width="2.6" stroke-linejoin="round"/></svg></span><span class="label"></span></span>
         </button>
       </div>
       <div class="bench"></div>
@@ -900,6 +923,11 @@ details.site-url .extra { margin-top: .6rem; }
   function centerOf(el) { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
   function flash() { const f = $("flash"); f.classList.remove("on"); void f.offsetWidth; f.classList.add("on"); }
   function buzz(ms) { try { navigator.vibrate?.(ms); } catch {} }
+  function cue(id, label) {
+    const c = $(id);
+    c.hidden = !label;
+    if (label) c.querySelector(".label").textContent = label;
+  }
   function setTaps(n) { [...$("taps").children].forEach((d, i) => d.classList.toggle("on", i < n)); }
 
   function startMission() {
@@ -918,7 +946,8 @@ details.site-url .extra { margin-top: .6rem; }
     $("elf-guest").innerHTML = elfSVG(m.elf);
     $("elf-shop").innerHTML = elfSVG(m.elf);
     setTaps(0);
-    $("elf-hint").textContent = "Touche la porte pour toquer.";
+    $("elf-hint").textContent = "Touche la porte 3 fois pour toquer.";
+    cue("door-cue", "Toque ici ! 0 / 3");
 
     let btn = yard.querySelector(".house-btn");
     if (!btn) {
@@ -945,8 +974,9 @@ details.site-url .extra { margin-top: .6rem; }
       const win = house.querySelector("." + WINS[knocks - 1]);
       win.classList.add("lit");
       sparkle(...centerOf(win), 14);
-      if (knocks === 1) { $("elf-hint").textContent = "Une lumière s'allume…"; return; }
-      if (knocks === 2) { $("elf-hint").textContent = "On entend des pas lourds dans l'escalier…"; return; }
+      if (knocks === 1) { cue("door-cue", "Encore ! 1 / 3"); $("elf-hint").textContent = "Une lumière s'allume… Toque encore 2 fois !"; return; }
+      if (knocks === 2) { cue("door-cue", "Une dernière fois ! 2 / 3"); $("elf-hint").textContent = "On entend des pas… Plus qu'une fois !"; return; }
+      cue("door-cue", "");
       $("elf-hint").textContent = "Quelqu'un arrive !";
       await wait(800); if (!alive()) return;
       house.classList.add("open");
@@ -973,7 +1003,8 @@ details.site-url .extra { margin-top: .6rem; }
     $("elf-title").textContent = "Un paquet à ton nom";
     $("elf-sub").textContent = "";
     say("Ho ho ho ! Ta mission secrète est cachée dans ce paquet. Secoue-le trois fois pour l'ouvrir !");
-    $("elf-hint").textContent = "Touche le paquet.";
+    $("elf-hint").textContent = "Touche le paquet 3 fois pour le secouer.";
+    cue("gift-cue", "Secoue-moi ! 0 / 3");
     setTaps(0);
     const gift = $("gift");
     gift.classList.remove("open", "shake");
@@ -987,7 +1018,9 @@ details.site-url .extra { margin-top: .6rem; }
       sfxRattle(); buzz(30);
       gift.classList.remove("shake"); void gift.offsetWidth; gift.classList.add("shake");
       sparkle(...centerOf(gift), 10);
-      if (shakes < 3) { say(lines[shakes - 1]); $("elf-hint").textContent = ""; return; }
+      if (shakes === 1) { say(lines[0]); cue("gift-cue", "Encore ! 1 / 3"); $("elf-hint").textContent = "Encore 2 secousses !"; return; }
+      if (shakes === 2) { say(lines[1]); cue("gift-cue", "Dernière ! 2 / 3"); $("elf-hint").textContent = "Plus qu'une secousse !"; return; }
+      cue("gift-cue", "");
       gift.classList.add("open");
       sfxChime(); flash(); buzz([40, 60, 40]);
       sparkle(...centerOf(gift), 70);
