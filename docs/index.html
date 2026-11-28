@@ -592,15 +592,16 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
   const wait = (ms) => new Promise((r) => setTimeout(r, reduced ? Math.min(ms, 60) : ms));
 
   /* ================= Art ================= */
+  // fem follows the order of DEFAULT_NAMES (the elf of person i is ELVES[i]).
   const ELVES = [
-    { hat: "#c8323c", tunic: "#1f7a52", skin: "#f2c9a5", hair: "#8a4b22" },
-    { hat: "#1f7a52", tunic: "#c8323c", skin: "#c98f68", hair: "#2b1a10" },
-    { hat: "#e0a43a", tunic: "#2f5fa8", skin: "#f5d6bd", hair: "#d9a441" },
-    { hat: "#2f5fa8", tunic: "#e0a43a", skin: "#8d5a3b", hair: "#1c120b" },
-    { hat: "#8a3fa0", tunic: "#1f7a52", skin: "#e8b48f", hair: "#5a2e14" },
-    { hat: "#d9692f", tunic: "#6b3fa0", skin: "#f0c09a", hair: "#b5532a" },
-    { hat: "#2a9d8f", tunic: "#c8323c", skin: "#a8704d", hair: "#24160c" },
-    { hat: "#b8324f", tunic: "#2a9d8f", skin: "#f7dcc6", hair: "#e6c27a" },
+    { hat: "#c8323c", tunic: "#1f7a52", skin: "#f2c9a5", hair: "#8a4b22", fem: true },
+    { hat: "#1f7a52", tunic: "#c8323c", skin: "#c98f68", hair: "#2b1a10", fem: false },
+    { hat: "#e0a43a", tunic: "#2f5fa8", skin: "#f5d6bd", hair: "#d9a441", fem: true },
+    { hat: "#2f5fa8", tunic: "#e0a43a", skin: "#8d5a3b", hair: "#1c120b", fem: true },
+    { hat: "#8a3fa0", tunic: "#1f7a52", skin: "#e8b48f", hair: "#5a2e14", fem: false },
+    { hat: "#d9692f", tunic: "#6b3fa0", skin: "#f0c09a", hair: "#b5532a", fem: false },
+    { hat: "#2a9d8f", tunic: "#c8323c", skin: "#a8704d", hair: "#24160c", fem: false },
+    { hat: "#b8324f", tunic: "#2a9d8f", skin: "#f7dcc6", hair: "#e6c27a", fem: true },
   ];
   function elfSVG(i, cls = "elf") {
     const c = ELVES[i % ELVES.length];
@@ -617,10 +618,17 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
       <path d="M48 90 L60 100 L72 90 Z" fill="#f6f3ee"/>
       <path d="M38 64 L24 52 L40 72 Z" fill="${c.skin}"/><path d="M82 64 L96 52 L80 72 Z" fill="${c.skin}"/>
       <circle cx="60" cy="68" r="22" fill="${c.skin}"/>
-      <path d="M40 60 q4 -10 12 -8 q-6 4 -6 10z M80 60 q-4 -10 -12 -8 q6 4 6 10z" fill="${c.hair}"/>
+      ${c.fem
+        ? `<path d="M41 54 Q28 80 33 106 Q40 113 47 105 Q40 86 45 60 Z M79 54 Q92 80 87 106 Q80 113 73 105 Q80 86 75 60 Z" fill="${c.hair}"/>
+      <path d="M40 60 q6 -12 18 -9 q-10 3 -14 12z M80 60 q-6 -12 -18 -9 q10 3 14 12z" fill="${c.hair}"/>
+      <path d="M39 106 l-6 -4.5 v9z M41 106 l6 -4.5 v9z M79 106 l-6 -4.5 v9z M81 106 l6 -4.5 v9z" fill="#f6f3ee"/><circle cx="40" cy="106" r="2.6" fill="#f6f3ee"/><circle cx="80" cy="106" r="2.6" fill="#f6f3ee"/>`
+        : `<path d="M40 60 q4 -10 12 -8 q-6 4 -6 10z M80 60 q-4 -10 -12 -8 q6 4 6 10z" fill="${c.hair}"/>
+      <path d="M38.5 62 v10 q2 2 3 0 v-8z M81.5 62 v10 q-2 2 -3 0 v-8z" fill="${c.hair}"/>
+      <path d="M48 62.5 q4 -2.2 8 0 M64 62.5 q4 -2.2 8 0" stroke="${c.hair}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`}
       <circle cx="52" cy="68" r="2.8" fill="#2b1a10"/><circle cx="68" cy="68" r="2.8" fill="#2b1a10"/>
+      ${c.fem ? `<path d="M49.6 66.2 l-2.6 -2 M50.6 65.2 l-1.4 -2.8 M70.4 66.2 l2.6 -2 M69.4 65.2 l1.4 -2.8" stroke="#2b1a10" stroke-width="1.4" stroke-linecap="round"/>` : ""}
       <circle cx="47" cy="75" r="4" fill="#e8737a" opacity=".55"/><circle cx="73" cy="75" r="4" fill="#e8737a" opacity=".55"/>
-      <path d="M54 78 q6 5 12 0" stroke="#2b1a10" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <path d="M54 78 q6 5 12 0" stroke="${c.fem ? "#b83a4b" : "#2b1a10"}" stroke-width="2.2" fill="none" stroke-linecap="round"/>
       <path d="M38 54 Q46 18 74 10 Q100 4 104 22 Q92 14 80 24 Q84 38 82 54 Z" fill="${c.hat}"/>
       <rect x="35" y="49" width="50" height="10" rx="5" fill="#f6f3ee"/>
       <circle cx="104" cy="24" r="7" fill="#f6f3ee"/>
