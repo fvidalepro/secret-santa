@@ -4,7 +4,7 @@ Tirage au sort de Noël pour 8 personnes, dans l'univers de la « maison du Pèr
 L'organisateur saisit les prénoms et les adresses mail, puis lance le tirage. Le serveur tire au sort en secret, en respectant les interdictions, et envoie à chacun un mail avec son lien personnel.
 Le lutin toque 3 fois à la porte, le Père Noël Vidale ouvre, le lutin secoue son paquet et découvre sa mission. Il peut ensuite discuter anonymement avec la personne tirée, et chaque message prévient l'autre par mail.
 
-- Site : https://fvidalepro.github.io/secret-santa/
+- Site : https://perenoelvidale.vercel.app (Vercel, projet `perenoelvidale`) · copie sur https://fvidalepro.github.io/secret-santa/ (GitHub Pages)
 - Lien d'un lutin : `…/#santa-<jeton>` · lien organisateur (suivi des envois) : `…/#orga-<jeton>`
 - Ancien format sans serveur, encore lu par le site : `…/#lutin-<mission encodée>`
 
@@ -26,6 +26,7 @@ L'organisateur participe aussi : ni la page ni le suivi n'affichent les paires. 
 
 ```sh
 ./build.sh                                                                   # régénère docs/index.html
+(cd docs && npx vercel deploy --prod --yes --project perenoelvidale)          # publie sur Vercel
 npx supabase db push --remote --yes                                          # migrations
 npx supabase functions deploy santa --no-verify-jwt --project-ref wneoydakzedxmtcwxbvk --use-api --yes
 ```
