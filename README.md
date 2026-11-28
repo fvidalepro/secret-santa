@@ -18,7 +18,7 @@ Le lutin toque 3 fois à la porte, le Père Noël Vidale ouvre, le lutin secoue 
 | Mails | SMTP Brevo (port 465), mêmes identifiants que Juste Part, nom d'expéditeur « Père Noël Vidale » |
 | Secrets | `.env` local (non versionné) : mot de passe de la base et code organisateur. Côté serveur : `BREVO_SMTP_LOGIN`, `BREVO_SMTP_KEY`, `SMTP_SENDER_EMAIL`, `SANTA_ORGANIZER_CODE`, `SANTA_SITE_URL` |
 
-Actions du serveur (POST JSON `{ action, … }`) : `create` (code organisateur requis : tirage et envoi des mails), `status` et `resend` (organisateur), `me` et `send` (lutin). Un mail de notification part au plus toutes les 10 minutes par discussion.
+Actions du serveur (POST JSON `{ action, … }`) : `create` (code organisateur requis : tirage et envoi des mails), `status` et `resend` (organisateur), `me`, `send` et `revealed` (lutin : mail récapitulatif envoyé une seule fois, quand il a découvert sa mission). Un mail de notification part au plus toutes les 10 minutes par discussion.
 
 L'organisateur participe aussi : ni la page ni le suivi n'affichent les paires. Il ne faut pas ouvrir les tables dans le tableau de bord Supabase.
 
