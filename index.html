@@ -527,13 +527,13 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
       <div class="panel">
         <div class="chat-head">
           <div class="chat-avatar mystery" aria-hidden="true">?</div>
-          <div><span class="eyebrow">Quelqu'un te prépare un cadeau</span><h2>Ton lutin secret</h2></div>
+          <div><span class="eyebrow">Quelqu'un te prépare un cadeau</span><h2>Ton Père Noël secret</h2></div>
         </div>
         <p class="hint">Réponds à ses questions ou donne-lui des idées. Tu découvriras qui c'est le jour de l'échange.</p>
         <div class="msgs" id="msgs-s" aria-live="polite"></div>
         <form class="chat-form" id="form-s">
           <label class="sr" for="ta-s">Ton message</label>
-          <textarea id="ta-s" rows="2" maxlength="1000" placeholder="Donne une idée à ton lutin secret…"></textarea>
+          <textarea id="ta-s" rows="2" maxlength="1000" placeholder="Donne une idée à ton Père Noël secret…"></textarea>
           <button class="btn" type="submit">Envoyer</button>
           <p class="chat-status" role="status"></p>
         </form>
@@ -1167,7 +1167,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
     $("elf-eyebrow").textContent = "Mission reçue";
     $("elf-title").textContent = `Bravo, lutin ${m.from} !`;
     $("elf-sub").textContent = "";
-    $("scroll-intro").textContent = `Lutin ${m.from}, cette année tu prépares un cadeau pour`;
+    $("scroll-intro").textContent = `Lutin ${m.from}, cette année tu seras le Père Noël secret de`;
     $("scroll-target").textContent = m.to;
     const meta = $("scroll-meta");
     meta.innerHTML = "";
@@ -1176,7 +1176,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
     $("scene-scroll").hidden = false;
     $("replay").hidden = false;
     say(m.server
-      ? `Ho ho ho ! Garde bien le secret, lutin ${m.from}. Écris à ${m.to} juste en dessous pour savoir ce qui lui ferait plaisir !`
+      ? `Ho ho ho ! Te voilà Père Noël secret, lutin ${m.from}. Garde bien le secret et écris à ${m.to} juste en dessous pour savoir ce qui lui ferait plaisir !`
       : `Ho ho ho ! Garde bien le secret, lutin ${m.from}. Je compte sur toi !`);
     if (m.server) {
       try { localStorage.setItem("santa-seen-" + m.token.slice(0, 12), "1"); } catch {}
@@ -1224,9 +1224,9 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
     $("chat").hidden = false;
     $("chat-r-name").textContent = d.receiver.name;
     $("chat-r-avatar").innerHTML = elfSVG(d.receiver.elf);
-    $("chat-r-note").textContent = `${d.receiver.name} ne saura pas que c'est toi : tu apparais sous le nom « Ton lutin secret ». Un mail l'avertit de ton message.`;
+    $("chat-r-note").textContent = `${d.receiver.name} ne saura pas que c'est toi : tu apparais sous le nom « Ton Père Noël secret ». Un mail l'avertit de ton message.`;
     renderThread("msgs-r", d.toReceiver, `Pas encore de message. Demande à ${d.receiver.name} ce qui lui ferait plaisir !`, d.receiver.name);
-    renderThread("msgs-s", d.fromSanta, "Ton lutin secret ne t'a pas encore écrit. Tu peux déjà lui laisser des idées.", "Ton lutin secret");
+    renderThread("msgs-s", d.fromSanta, "Ton Père Noël secret ne t'a pas encore écrit. Tu peux déjà lui laisser des idées.", "Ton Père Noël secret");
     const ideas = $("ideas");
     if (!ideas.children.length) for (const idea of IDEAS) {
       const b = document.createElement("button"); b.type = "button"; b.textContent = idea;

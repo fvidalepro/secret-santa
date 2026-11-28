@@ -135,9 +135,9 @@ const QUICK_TO_RECEIVER = ['Merci, c’est noté !', 'Tu as une couleur préfér
 async function sendInvite(p: { id: string; name: string; email: string; token: string }, ev: { name: string; budget: string; exchange_date: string }) {
   const info = [ev.budget && `Budget : ${ev.budget}.`, ev.exchange_date && `Échange des cadeaux : ${ev.exchange_date}.`].filter(Boolean).join(' ');
   await mail(p.email, 'Le Père Noël Vidale t’a confié une mission secrète', `Bonjour ${p.name} !`, [
-    `Le tirage au sort de « ${ev.name} » a eu lieu. Le Père Noël Vidale t’attend dans son atelier pour te révéler à qui tu offriras un cadeau.`,
+    `Le tirage au sort de « ${ev.name} » a eu lieu. Le Père Noël Vidale t’attend dans son atelier pour te révéler de qui tu seras le Père Noël secret.`,
     ...(info ? [info] : []),
-    'Sur ta page, tu pourras aussi écrire anonymement à la personne tirée pour lui demander ce qui lui ferait plaisir.',
+    'Sur ta page, tu pourras écrire anonymement à cette personne pour lui demander ce qui lui ferait plaisir, et parler avec ton propre Père Noël secret.',
   ], { label: 'Découvrir ma mission', url: link(p.token) });
   await sql`update santa.participants set invite_sent_at = now(), invite_count = invite_count + 1 where id = ${p.id}`;
 }
@@ -276,13 +276,13 @@ async function send(b: any) {
   if (slot) {
     try {
       if (toReceiver) {
-        await mail(recipient.email, 'Ton lutin secret t’a écrit', `Bonjour ${recipient.name} !`, [
-          'La personne qui te prépare un cadeau t’a laissé un message. Elle reste anonyme : réponds-lui depuis ta page pour lui donner des idées.',
+        await mail(recipient.email, 'Ton Père Noël secret t’a écrit', `Bonjour ${recipient.name} !`, [
+          'Ton Père Noël secret, la personne qui te prépare un cadeau, t’a laissé un message. Son identité reste secrète : réponds-lui pour lui donner des idées.',
         ], { label: 'Écrire ma réponse', url: replyLink(recipient.token, 'santa') }, body,
           QUICK_TO_SANTA.map((m) => ({ label: m, url: replyLink(recipient.token, 'santa', m) })));
       } else {
         await mail(recipient.email, `${p.name} t’a répondu`, `Bonjour ${recipient.name} !`, [
-          `${p.name}, la personne à qui tu offres un cadeau, t’a écrit. Ne t’inquiète pas, ton identité reste secrète.`,
+          `${p.name}, la personne à qui tu offres un cadeau, t’a écrit. Tu es son Père Noël secret : ton identité reste cachée.`,
         ], { label: `Écrire ma réponse à ${p.name}`, url: replyLink(recipient.token, 'receiver') }, body,
           QUICK_TO_RECEIVER.map((m) => ({ label: m, url: replyLink(recipient.token, 'receiver', m) })));
       }
