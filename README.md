@@ -26,6 +26,7 @@ L'organisateur participe aussi : ni la page ni le suivi n'affichent les paires. 
 
 ```sh
 ./build.sh                                                                   # régénère docs/index.html
+node tools/mail-art.mjs                                                      # redessine les bandeaux des mails (docs/mail/*.png, via Chrome)
 (cd docs && npx vercel deploy --prod --yes --project perenoelvidale)          # publie sur Vercel
 npx supabase db push --remote --yes                                          # migrations
 npx supabase functions deploy santa --no-verify-jwt --project-ref wneoydakzedxmtcwxbvk --use-api --yes

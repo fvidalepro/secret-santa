@@ -101,25 +101,56 @@ export function draw(n: number, rules: [number, number][]) {
 
 let transport: ReturnType<typeof nodemailer.createTransport> | null = null;
 type Quick = { label: string; url: string };
-async function mail(to: string, subject: string, title: string, paragraphs: string[], button: { label: string; url: string }, quote?: string, quick: Quick[] = []) {
+type Letter = {
+  art: string;                 // banner in docs/mail/: santa, secret, elf-0 … elf-7
+  eyebrow: string;
+  name: string;                // "Bonjour <name> !"
+  paragraphs: string[];
+  button: { label: string; url: string };
+  quote?: { from: string; body: string };
+  quick?: Quick[];
+};
+const SITE_ROOT = SITE.endsWith('/') ? SITE : `${SITE}/`;
+const LIGHTS = ['#c8323c', '#ffcf6b', '#1f7a52', '#6fa8ff'];
+const CHIPS = ['#1f7a52', '#c8323c', '#2f5fa8', '#8a3fa0', '#d9692f'];
+const DISPLAY = "'Mountains of Christmas',Georgia,'Times New Roman',serif";
+
+async function mail(to: string, subject: string, l: Letter) {
   transport ??= nodemailer.createTransport({
     host: 'smtp-relay.brevo.com', port: 465, secure: true,
     auth: { user: Deno.env.get('BREVO_SMTP_LOGIN')!, pass: Deno.env.get('BREVO_SMTP_KEY')! },
   });
-  const html = `<!doctype html><html lang="fr"><body style="margin:0;background:#0f1a33;font-family:Arial,Helvetica,sans-serif">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0f1a33;padding:24px 12px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#182647;border-radius:18px;overflow:hidden">
-<tr><td style="background:#c8323c;padding:18px 24px;color:#ffcf6b;font-size:14px;font-weight:bold;letter-spacing:2px;text-transform:uppercase">Atelier du Père Noël Vidale</td></tr>
-<tr><td style="padding:28px 24px 8px;color:#f6f3ee">
-<h1 style="margin:0 0 16px;font-size:26px;line-height:1.2;color:#f6f3ee">${esc(title)}</h1>
-${paragraphs.map((p) => `<p style="margin:0 0 14px;font-size:16px;line-height:1.5;color:#dfe5f1">${esc(p)}</p>`).join('')}
-${quote ? `<p style="margin:0 0 18px;padding:14px 16px;background:#f3e6c4;color:#3b2414;border-radius:10px;font-size:16px;line-height:1.5;white-space:pre-wrap">${esc(quote)}</p>` : ''}
-${quick.length ? `<p style="margin:4px 0 10px;font-size:13px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#ffcf6b">Réponse rapide</p>
-<p style="margin:0 0 6px;line-height:2.6">${quick.map((q) => `<a href="${esc(q.url)}" style="display:inline-block;margin:0 6px 8px 0;padding:9px 14px;border:1px solid #ffcf6b;border-radius:999px;color:#f6f3ee;text-decoration:none;font-size:14px;line-height:1.2">${esc(q.label)}</a>`).join('')}</p>` : ''}
-<p style="margin:22px 0 26px"><a href="${esc(button.url)}" style="display:inline-block;background:#ffcf6b;color:#3b2414;text-decoration:none;font-weight:bold;font-size:16px;padding:14px 22px;border-radius:999px">${esc(button.label)}</a></p>
-<p style="margin:0 0 22px;font-size:13px;line-height:1.5;color:#aebbd6">Ce lien est personnel : ne le transfère à personne, il dévoilerait ta mission.</p>
+  const quick = l.quick ?? [];
+  const stripe = Array.from({ length: 24 }, (_, i) => `<td height="6" style="height:6px;line-height:6px;font-size:0;background:${LIGHTS[i % 4]}">&nbsp;</td>`).join('');
+  const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light"><meta name="supported-color-schemes" content="dark light">
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet"></head>
+<body style="margin:0;padding:0;background:#0f1a33;font-family:Nunito,'Avenir Next','Helvetica Neue',Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#0f1a33" style="background:#0f1a33;padding:20px 10px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#182647" style="max-width:600px;background:#182647;border-radius:20px;overflow:hidden">
+<tr><td style="padding:0;line-height:0"><img src="${SITE_ROOT}mail/${l.art}.png" width="600" alt="La maison du Père Noël Vidale sous la neige" style="display:block;width:100%;max-width:600px;height:auto;border:0;background:#253862;color:#ffcf6b;font-size:14px"></td></tr>
+<tr><td style="padding:0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${stripe}</tr></table></td></tr>
+<tr><td style="padding:26px 26px 4px;color:#f6f3ee">
+<p style="margin:0 0 6px;font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#ffcf6b">${esc(l.eyebrow)}</p>
+<h1 style="margin:0 0 16px;font-family:${DISPLAY};font-size:34px;line-height:1.1;font-weight:700;color:#f6f3ee">Bonjour <span style="color:#ffcf6b">${esc(l.name)}</span> !</h1>
+${l.paragraphs.map((p) => `<p style="margin:0 0 14px;font-size:16px;line-height:1.55;color:#dfe5f1">${esc(p)}</p>`).join('')}
+${l.quote ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 18px"><tr>
+<td width="6" bgcolor="#c8323c" style="width:6px;background:#c8323c;border-radius:12px 0 0 12px">&nbsp;</td>
+<td bgcolor="#f3e6c4" style="background:#f3e6c4;border-radius:0 12px 12px 0;padding:14px 18px">
+<p style="margin:0 0 6px;font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#c8323c">${esc(l.quote.from)} a écrit</p>
+<p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:18px;line-height:1.5;color:#3b2414;white-space:pre-wrap">« ${esc(l.quote.body)} »</p>
+</td></tr></table>` : ''}
+${quick.length ? `<p style="margin:6px 0 10px;font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#ffcf6b">Réponse rapide, en un clic</p>
+<p style="margin:0 0 4px;line-height:2.7">${quick.map((q, i) => `<a href="${esc(q.url)}" style="display:inline-block;margin:0 6px 8px 0;padding:9px 15px;background:${CHIPS[i % CHIPS.length]};border-radius:999px;color:#f6f3ee;text-decoration:none;font-size:14px;font-weight:700;line-height:1.2">${esc(q.label)}</a>`).join('')}</p>` : ''}
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:18px 0 24px"><tr><td bgcolor="#c8323c" style="background:#c8323c;border-radius:999px;border-bottom:4px solid #8f1f28">
+<a href="${esc(l.button.url)}" style="display:inline-block;padding:15px 26px;color:#f6f3ee;text-decoration:none;font-weight:800;font-size:17px">${esc(l.button.label)}&nbsp;→</a></td></tr></table>
+</td></tr>
+<tr><td bgcolor="#0f1a33" style="background:#0f1a33;padding:16px 26px 20px;border-top:2px dashed #253862">
+<p style="margin:0 0 6px;font-family:${DISPLAY};font-size:19px;font-weight:700;color:#ffcf6b">Atelier du Père Noël Vidale</p>
+<p style="margin:0;font-size:13px;line-height:1.5;color:#aebbd6">Ce lien est personnel : ne le transfère à personne, il dévoilerait ta mission.</p>
 </td></tr></table></td></tr></table></body></html>`;
-  const text = [title, '', ...paragraphs, ...(quote ? ['', `« ${quote} »`] : []), '', `${button.label} : ${button.url}`,
+  const text = [`Bonjour ${l.name} !`, '', ...l.paragraphs, ...(l.quote ? ['', `${l.quote.from} a écrit : « ${l.quote.body} »`] : []), '',
+    `${l.button.label} : ${l.button.url}`,
     ...(quick.length ? ['', 'Réponse rapide :', ...quick.map((q) => `- ${q.label} : ${q.url}`)] : []),
     '', 'Ce lien est personnel : ne le transfère à personne.'].join('\n');
   await transport.sendMail({ from: { name: SENDER_NAME, address: Deno.env.get('SMTP_SENDER_EMAIL')! }, to, subject, html, text });
@@ -134,11 +165,15 @@ const QUICK_TO_RECEIVER = ['Merci, c’est noté !', 'Tu as une couleur préfér
 
 async function sendInvite(p: { id: string; name: string; email: string; token: string }, ev: { name: string; budget: string; exchange_date: string }) {
   const info = [ev.budget && `Budget : ${ev.budget}.`, ev.exchange_date && `Échange des cadeaux : ${ev.exchange_date}.`].filter(Boolean).join(' ');
-  await mail(p.email, 'Le Père Noël Vidale t’a confié une mission secrète', `Bonjour ${p.name} !`, [
-    `Le tirage au sort de « ${ev.name} » a eu lieu. Le Père Noël Vidale t’attend dans son atelier pour te révéler de qui tu seras le Père Noël secret.`,
-    ...(info ? [info] : []),
-    'Sur ta page, tu pourras écrire anonymement à cette personne pour lui demander ce qui lui ferait plaisir, et parler avec ton propre Père Noël secret.',
-  ], { label: 'Découvrir ma mission', url: link(p.token) });
+  await mail(p.email, 'Le Père Noël Vidale t’a confié une mission secrète', {
+    art: 'santa', eyebrow: 'Mission secrète', name: p.name,
+    paragraphs: [
+      `Le tirage au sort de « ${ev.name} » a eu lieu. Le Père Noël Vidale t’attend dans son atelier pour te révéler de qui tu seras le Père Noël secret.`,
+      ...(info ? [info] : []),
+      'Sur ta page, tu pourras écrire anonymement à cette personne pour lui demander ce qui lui ferait plaisir, et parler avec ton propre Père Noël secret.',
+    ],
+    button: { label: 'Découvrir ma mission', url: link(p.token) },
+  });
   await sql`update santa.participants set invite_sent_at = now(), invite_count = invite_count + 1 where id = ${p.id}`;
 }
 
@@ -276,15 +311,21 @@ async function send(b: any) {
   if (slot) {
     try {
       if (toReceiver) {
-        await mail(recipient.email, 'Ton Père Noël secret t’a écrit', `Bonjour ${recipient.name} !`, [
-          'Ton Père Noël secret, la personne qui te prépare un cadeau, t’a laissé un message. Son identité reste secrète : réponds-lui pour lui donner des idées.',
-        ], { label: 'Écrire ma réponse', url: replyLink(recipient.token, 'santa') }, body,
-          QUICK_TO_SANTA.map((m) => ({ label: m, url: replyLink(recipient.token, 'santa', m) })));
+        await mail(recipient.email, 'Ton Père Noël secret t’a écrit', {
+          art: 'secret', eyebrow: 'Message de ton Père Noël secret', name: recipient.name,
+          paragraphs: ['Ton Père Noël secret, la personne qui te prépare un cadeau, t’a laissé un message. Son identité reste secrète : réponds-lui pour lui donner des idées.'],
+          quote: { from: 'Ton Père Noël secret', body },
+          button: { label: 'Écrire ma réponse', url: replyLink(recipient.token, 'santa') },
+          quick: QUICK_TO_SANTA.map((m) => ({ label: m, url: replyLink(recipient.token, 'santa', m) })),
+        });
       } else {
-        await mail(recipient.email, `${p.name} t’a répondu`, `Bonjour ${recipient.name} !`, [
-          `${p.name}, la personne à qui tu offres un cadeau, t’a écrit. Tu es son Père Noël secret : ton identité reste cachée.`,
-        ], { label: `Écrire ma réponse à ${p.name}`, url: replyLink(recipient.token, 'receiver') }, body,
-          QUICK_TO_RECEIVER.map((m) => ({ label: m, url: replyLink(recipient.token, 'receiver', m) })));
+        await mail(recipient.email, `${p.name} t’a répondu`, {
+          art: `elf-${Number(p.elf) % 8}`, eyebrow: `Message ${/^[aeiouyàâéèêëîïôûüœh]/i.test(p.name) ? 'd’' : 'de '}${p.name}`, name: recipient.name,
+          paragraphs: [`${p.name}, la personne à qui tu offres un cadeau, t’a écrit. Tu es son Père Noël secret : ton identité reste cachée.`],
+          quote: { from: p.name, body },
+          button: { label: `Répondre à ${p.name}`, url: replyLink(recipient.token, 'receiver') },
+          quick: QUICK_TO_RECEIVER.map((m) => ({ label: m, url: replyLink(recipient.token, 'receiver', m) })),
+        });
       }
     } catch (e) {
       console.error('santa: message mail failed', e instanceof Error ? e.name : 'unknown');
