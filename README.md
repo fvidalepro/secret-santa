@@ -34,10 +34,6 @@ npx supabase functions deploy santa --no-verify-jwt --project-ref wneoydakzedxmt
 
 ## Reprise (état au 28/11/2026)
 
-- **Fait et en ligne** : interface (Père Noël Vidale, animations, repères pour toucher la porte et le paquet), tirage côté serveur, mails de mission, suivi organisateur, discussions anonymes avec notification par mail. Les 8 prénoms, le budget « 80 € maximum » et les interdictions sont préremplis dans la page.
-- **Testé pour de vrai** : un tirage « Test du Père Noël Vidale » avec 3 « Test-Lutin » sur des alias Gmail de François. Les 3 mails de mission et 2 mails de message sont partis. Ce tirage est **encore dans la base**.
-- **Déployé le 28/11** : les boutons « Réponse rapide » et « Écrire ma réponse » dans les mails de message. Mail de mission renvoyé à Test-Lutin A et message de test de A vers la personne qu'il a tirée, tous deux partis.
-- **Prochaines étapes**, chacune avec l'accord de François :
-  1. François vérifie les deux mails de test dans Gmail et essaie une réponse rapide.
-  2. Supprimer le tirage de test de la base.
-  3. François lance le vrai tirage depuis le site, avec les 8 adresses et le code organisateur.
+- **Vrai tirage lancé le 28/11/2026** : « Secret Santa Vidale », budget « 80 € maximum », échange le 25 décembre, interdictions préremplies. Les 8 mails de mission sont partis. Le jeton organisateur est dans `.env` (`SANTA_ADMIN_TOKEN_OFFICIEL`) ; suivi sur `https://perenoelvidale.vercel.app/#orga-<jeton>`.
+- Site sur Vercel (projet `perenoelvidale`) et copie GitHub Pages. Mails illustrés (bandeau Père Noël ou lutin), mail récapitulatif après le jeu, réponses rapides.
+- **Reste à faire**, avec l'accord de François : supprimer le tirage de test « Test du Père Noël Vidale » de la base.
