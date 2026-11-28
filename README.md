@@ -36,4 +36,4 @@ npx supabase functions deploy santa --no-verify-jwt --project-ref wneoydakzedxmt
 
 - **Vrai tirage lancé le 28/11/2026** : « Secret Santa Vidale », budget « 80 € maximum », échange le 25 décembre, interdictions préremplies. Les 8 mails de mission sont partis. Le jeton organisateur est dans `.env` (`SANTA_ADMIN_TOKEN_OFFICIEL`) ; suivi sur `https://perenoelvidale.vercel.app/#orga-<jeton>`.
 - Site sur Vercel (projet `perenoelvidale`) et copie GitHub Pages. Mails illustrés (bandeau Père Noël ou lutin), mail récapitulatif après le jeu, réponses rapides.
-- **Reste à faire**, avec l'accord de François : supprimer le tirage de test « Test du Père Noël Vidale » de la base.
+- Tirage de test supprimé le 28/11/2026 : seul le vrai tirage reste dans la base. Rien d'autre en attente.
