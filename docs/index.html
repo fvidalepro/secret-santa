@@ -800,6 +800,19 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
   if (!Array.isArray(state.names) || state.names.length !== N) state.names = DEFAULT_NAMES.slice();
   if (!Array.isArray(state.rules)) state.rules = DEFAULT_RULES.map((r) => r.slice());
   if (!Array.isArray(state.emails) || state.emails.length !== N) state.emails = Array(N).fill("");
+  // Private prefill link "#adresses-<base64url JSON {prénom: mail}>": the addresses stay out of the public page,
+  // the hash never reaches the server, and it is removed from the address bar at once.
+  if (location.hash.startsWith("#adresses-")) {
+    try {
+      const b64 = location.hash.slice(10).replace(/-/g, "+").replace(/_/g, "/");
+      const map = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))));
+      const norm = (s) => String(s).trim().toLocaleLowerCase("fr");
+      const byName = new Map(Object.entries(map).map(([k, v]) => [norm(k), String(v).trim()]));
+      state.names.forEach((n, i) => { if (byName.has(norm(n))) state.emails[i] = byName.get(norm(n)); });
+      save();
+    } catch {}
+    history.replaceState(null, "", location.pathname + location.search);
+  }
 
   function renderSetup() {
     const box = $("names");
