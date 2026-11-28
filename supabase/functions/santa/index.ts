@@ -9,6 +9,7 @@
  *  - resend  { admin, idx }       e-mail one participant their link again.
  *  - me      { token }            a participant's mission + both conversations.
  *  - send    { token, to: "receiver" | "santa", body }   post a message; the other side gets an e-mail.
+ *  - revealed { token }          the participant finished the game: e-mail them a recap of their mission, once.
  *
  * Mail goes through Brevo SMTP on port 465 (Supabase blocks 25 and 587 for Edge Functions),
  * as in the Juste Part project. Addresses and message bodies are never logged.
@@ -45,6 +46,7 @@ Deno.serve(async (req) => {
       case 'resend': return json(200, await resend(b));
       case 'me': return json(200, await me(b));
       case 'send': return json(200, await send(b));
+      case 'revealed': return json(200, await revealed(b));
       default: throw new Oops(400, 'Action inconnue.');
     }
   } catch (e) {
@@ -108,7 +110,9 @@ type Letter = {
   paragraphs: string[];
   button: { label: string; url: string };
   quote?: { from: string; body: string };
+  mission?: { to: string; details: string[] };  // recap card: « Tu es le Père Noël secret de <to> »
   quick?: Quick[];
+  quickTitle?: string;
 };
 const SITE_ROOT = SITE.endsWith('/') ? SITE : `${SITE}/`;
 const LIGHTS = ['#c8323c', '#ffcf6b', '#1f7a52', '#6fa8ff'];
@@ -140,7 +144,15 @@ ${l.quote ? `<table role="presentation" width="100%" cellpadding="0" cellspacing
 <p style="margin:0 0 6px;font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#c8323c">${esc(l.quote.from)} a écrit</p>
 <p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:18px;line-height:1.5;color:#3b2414;white-space:pre-wrap">« ${esc(l.quote.body)} »</p>
 </td></tr></table>` : ''}
-${quick.length ? `<p style="margin:6px 0 10px;font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#ffcf6b">Réponse rapide, en un clic</p>
+${l.mission ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 18px"><tr>
+<td bgcolor="#f3e6c4" align="center" style="background:#f3e6c4;border-radius:14px;border:3px solid #ffcf6b;padding:18px 18px 16px">
+<p style="margin:0 0 6px;font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#8f1f28">Ordre de mission</p>
+<p style="margin:0 0 4px;font-size:16px;color:#3b2414">Cette année, tu es le Père Noël secret de</p>
+<p style="margin:0 0 10px;font-family:${DISPLAY};font-size:40px;line-height:1.1;font-weight:700;color:#c8323c">${esc(l.mission.to)}</p>
+${l.mission.details.map((d) => `<p style="margin:0 0 2px;font-size:15px;color:#3b2414">${esc(d)}</p>`).join('')}
+<p style="margin:10px 0 0;font-family:${DISPLAY};font-size:18px;font-weight:700;color:#6e4127">Le Père Noël Vidale</p>
+</td></tr></table>` : ''}
+${quick.length ? `<p style="margin:6px 0 10px;font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#ffcf6b">${esc(l.quickTitle ?? 'Réponse rapide, en un clic')}</p>
 <p style="margin:0 0 4px;line-height:2.7">${quick.map((q, i) => `<a href="${esc(q.url)}" style="display:inline-block;margin:0 6px 8px 0;padding:9px 15px;background:${CHIPS[i % CHIPS.length]};border-radius:999px;color:#f6f3ee;text-decoration:none;font-size:14px;font-weight:700;line-height:1.2">${esc(q.label)}</a>`).join('')}</p>` : ''}
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:18px 0 24px"><tr><td bgcolor="#c8323c" style="background:#c8323c;border-radius:999px;border-bottom:4px solid #8f1f28">
 <a href="${esc(l.button.url)}" style="display:inline-block;padding:15px 26px;color:#f6f3ee;text-decoration:none;font-weight:800;font-size:17px">${esc(l.button.label)}&nbsp;→</a></td></tr></table>
@@ -149,7 +161,8 @@ ${quick.length ? `<p style="margin:6px 0 10px;font-size:12px;font-weight:800;let
 <p style="margin:0 0 6px;font-family:${DISPLAY};font-size:19px;font-weight:700;color:#ffcf6b">Atelier du Père Noël Vidale</p>
 <p style="margin:0;font-size:13px;line-height:1.5;color:#aebbd6">Ce lien est personnel : ne le transfère à personne, il dévoilerait ta mission.</p>
 </td></tr></table></td></tr></table></body></html>`;
-  const text = [`Bonjour ${l.name} !`, '', ...l.paragraphs, ...(l.quote ? ['', `${l.quote.from} a écrit : « ${l.quote.body} »`] : []), '',
+  const text = [`Bonjour ${l.name} !`, '', ...l.paragraphs, ...(l.quote ? ['', `${l.quote.from} a écrit : « ${l.quote.body} »`] : []),
+    ...(l.mission ? ['', `Cette année, tu es le Père Noël secret de ${l.mission.to}.`, ...l.mission.details] : []), '',
     `${l.button.label} : ${l.button.url}`,
     ...(quick.length ? ['', 'Réponse rapide :', ...quick.map((q) => `- ${q.label} : ${q.url}`)] : []),
     '', 'Ce lien est personnel : ne le transfère à personne.'].join('\n');
@@ -161,6 +174,7 @@ const link = (tok: string) => `${SITE}#santa-${tok}`;
 const replyLink = (tok: string, to: 'receiver' | 'santa', msg = '') =>
   `${SITE}?to=${to}${msg ? `&msg=${encodeURIComponent(msg)}` : ''}#santa-${tok}`;
 const QUICK_TO_SANTA = ['Un bon livre me ferait plaisir.', 'J’adore la déco pour la maison.', 'Une gourmandise, toujours !', 'Une sortie ou une expérience à vivre.', 'Surprends-moi !'];
+const QUICK_FIRST = ['Qu’est-ce qui te ferait plaisir cette année ?', 'Plutôt livre, déco, gourmandise ou sortie ?', 'Tu as une taille ou une couleur préférée ?', 'Il y a quelque chose que tu ne veux surtout pas ?'];
 const QUICK_TO_RECEIVER = ['Merci, c’est noté !', 'Tu as une couleur préférée ?', 'Tu as une taille à me donner ?', 'Autre chose qui te ferait plaisir ?'];
 
 async function sendInvite(p: { id: string; name: string; email: string; token: string }, ev: { name: string; budget: string; exchange_date: string }) {
@@ -332,4 +346,28 @@ async function send(b: any) {
     }
   }
   return { thread: await thread(giverId, toReceiver), emailed: !!slot };
+}
+
+async function revealed(b: any) {
+  const p = await participantByToken(b.token);
+  // Once per participant, whatever the number of devices or replays.
+  const [slot] = await sql`insert into santa.mail_throttle (participant_id, kind, last_sent_at) values (${p.id}, 'recap', now())
+    on conflict (participant_id, kind) do nothing returning 1`;
+  if (!slot) return { emailed: false };
+  const details = [p.budget && `Budget : ${p.budget}`, p.exchange_date && `Échange des cadeaux : ${p.exchange_date}`].filter(Boolean) as string[];
+  try {
+    await mail(p.email, 'Le récapitulatif de ta mission secrète', {
+      art: 'santa', eyebrow: 'Récapitulatif de ta mission', name: p.name,
+      paragraphs: ['Tu as découvert ta mission dans l’atelier. Pour ne pas l’oublier, la voici. Garde-la bien secrète !'],
+      mission: { to: p.receiver_name, details },
+      quickTitle: `Pour lancer la discussion avec ${p.receiver_name}, en un clic`,
+      quick: QUICK_FIRST.map((m) => ({ label: m, url: replyLink(p.token, 'receiver', m) })),
+      button: { label: `Écrire à ${p.receiver_name}`, url: replyLink(p.token, 'receiver') },
+    });
+  } catch (e) {
+    console.error('santa: recap mail failed', e instanceof Error ? e.name : 'unknown');
+    await sql`delete from santa.mail_throttle where participant_id = ${p.id} and kind = 'recap'`;
+    return { emailed: false };
+  }
+  return { emailed: true };
 }

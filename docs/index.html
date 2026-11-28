@@ -1188,6 +1188,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
       : `Ho ho ho ! Garde bien le secret, lutin ${m.from}. Je compte sur toi !`);
     if (m.server) {
       try { localStorage.setItem("santa-seen-" + m.token.slice(0, 12), "1"); } catch {}
+      api("revealed", { token: m.token }).catch(() => {}); // recap e-mail, sent once by the server
       renderChat();
       applyPendingReply();
     }
